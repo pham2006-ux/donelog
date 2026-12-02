@@ -154,24 +154,24 @@ Pythonを中心に、インストールが簡単でWindowsでも動くものを�
 
 リポジトリの骨組みを作る（pyproject.toml、src/tasklog/、tests/、LICENSE、README.md、README.ja.md、.gitignore、.claude/settings.json）。
 
-- [ ] `uv run tasklog --help` がWindowsで動く
-- [ ] `uv run pytest` が通る（この時点では中身の少ないテストでよい）
+- [x] `uv run tasklog --help` がWindowsで動く ✅ 完了(2026-12-02)
+- [x] `uv run pytest` が通る（この時点では中身の少ないテストでよい） ✅ 完了(2026-12-02)
 
 ### フェーズ1：記録と検索の土台
 
 SQLiteのデータベースと、タスクの追加・一覧・検索・詳細・完了・書き出しのCLIを作る。
 
-- [ ] F-10〜F-13 を満たす
-- [ ] 日本語2文字の語（例：「認証」）で検索できるテストがある
-- [ ] データベースまわりとCLIのテストがある
+- [x] F-10〜F-13 を満たす ✅ 完了(2026-12-02)
+- [x] 日本語2文字の語（例：「認証」）で検索できるテストがある ✅ 完了(2026-12-02)
+- [x] データベースまわりとCLIのテストがある ✅ 完了(2026-12-02)
 
 ### フェーズ2：MCPでClaude Codeとつなぐ
 
 `tasklog mcp` と4.2の5つの道具、`tasklog init` を作る。
 
-- [ ] F-01〜F-04 を満たす
-- [ ] Claude Codeに登録して作業を頼むと、自動でタスクが記録される
-- [ ] READMEに、Claude Codeへの登録手順（Windows向け）がある
+- [x] F-01〜F-04 を満たす ✅ 完了(2026-12-02)
+- [x] Claude Codeに登録して作業を頼むと、自動でタスクが記録される ✅ 完了(2026-12-02)
+- [x] READMEに、Claude Codeへの登録手順（Windows向け）がある ✅ 完了(2026-12-02)
 
 ### フェーズ3：AI検索
 

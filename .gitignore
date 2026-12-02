@@ -1,2 +1,31 @@
+# Claude Code personal settings
 .claude/settings.local.json
+
+# Secrets (tasklog never creates or reads .env, but keep them out of git just in case)
 .env
+.env.*
+
+# tasklog data (each project's task database)
+.tasklog/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environment (created by uv)
+.venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
