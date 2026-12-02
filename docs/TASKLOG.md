@@ -1,6 +1,6 @@
 # Task log
 
-11 tasks
+12 tasks
 
 ## T-0001 MCPサーバーと5つの道具を作った
 
@@ -161,3 +161,18 @@
 - CONTRIBUTING.md にバグ報告と提案のしかたを書いた
 - CHANGELOG.md に 0.1.0 の変更を書いた
 - .gitattributes で改行コードを LF にそろえた
+
+## T-0012 LICENSEとpyprojectの作者名をpham2006-uxにした
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 06:35 UTC
+- Updated: 2026-12-02 06:35 UTC
+- Completed: 2026-12-02 06:35 UTC
+- Files: `LICENSE`, `pyproject.toml`
+- Tags: release, privacy, license
+
+- LICENSE の著作権者を pham2006-ux に変えた
+- pyproject.toml の authors を pham2006-ux に変えた
+- 本名を公開ファイルから外すため(本人の承認あり)
+- ruff と pytest(172件)が通ることを確認した
