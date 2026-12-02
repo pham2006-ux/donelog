@@ -183,3 +183,10 @@ def test_real_line_breaks_keep_escaped_text_as_is(project: Path) -> None:
     _, task = call(project, "add_task", {"title": "t", "summary": summary})
 
     assert task["summary"] == summary
+
+
+def test_add_task_requires_a_summary(project: Path) -> None:
+    is_error, message = call(project, "add_task", {"title": "t", "summary": " "})
+
+    assert is_error
+    assert "Summary must not be empty" in message

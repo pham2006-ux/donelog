@@ -73,7 +73,8 @@ def _to_iso(moment: datetime) -> str:
 
 
 def _clean_title(title: str) -> str:
-    cleaned = title.strip()
+    # Line breaks and tabs become single spaces so a title always fits on one line.
+    cleaned = " ".join(title.split())
     if not cleaned:
         raise TaskValidationError("Title must not be empty.")
     if len(cleaned) > TITLE_MAX_LENGTH:
@@ -97,6 +98,15 @@ def _clean_items(items: Iterable[str], *, is_path: bool = False) -> tuple[str, .
 
 def _to_json(items: Sequence[str]) -> str:
     return json.dumps(list(items), ensure_ascii=False)
+
+
+def _clean_summary(summary: str, source: Source) -> str:
+    cleaned = summary.strip()
+    if not cleaned and source is Source.AI:
+        raise TaskValidationError(
+            "Summary must not be empty. Describe what was done in 3 to 5 bullet points."
+        )
+    return cleaned
 
 
 def _like_pattern(term: str) -> str:
@@ -200,6 +210,8 @@ class TaskStore:
         else:
             completed_at = now
 
+        if summary is not None and not summary.strip():
+            raise TaskValidationError("Summary must not be empty.")
         new_summary = summary.strip() if summary is not None else current.summary
         with self._conn:
             self._conn.execute(
@@ -236,8 +248,10 @@ class TaskStore:
         params: list[Any] = []
         for term in query.split():
             pattern = _like_pattern(term)
+            # Paths are stored with "/", so "src\app.py" must also find "src/app.py".
+            path_pattern = _like_pattern(term.replace("\\", "/"))
             conditions.append(_KEYWORD_CONDITION)
-            params.extend([pattern] * 4)
+            params.extend([pattern, pattern, path_pattern, pattern])
         if status is not None:
             conditions.append("status = ?")
             params.append(Status(status).value)
@@ -278,12 +292,13 @@ class TaskStore:
         tags: Iterable[str],
     ) -> tuple[Any, ...]:
         status = Status(status)
+        source = Source(source)
         now = _to_iso(self._clock())
         return (
             _clean_title(title),
-            summary.strip(),
+            _clean_summary(summary, source),
             status.value,
-            Source(source).value,
+            source.value,
             (agent or "").strip() or None,
             _to_json(_clean_items(files, is_path=True)),
             _to_json(_clean_items(tags)),

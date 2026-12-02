@@ -94,8 +94,7 @@ def add_to_gitignore(project_root: Path) -> bool:
 
 
 def has_claude_md_instructions(project_root: Path) -> bool:
-    claude_md = project_root / CLAUDE_MD_FILENAME
-    return claude_md.exists() and CLAUDE_MD_START in claude_md.read_text(encoding="utf-8")
+    return CLAUDE_MD_START in _read_keeping_newlines(project_root / CLAUDE_MD_FILENAME)
 
 
 def append_claude_md_instructions(project_root: Path) -> None:

@@ -59,6 +59,8 @@ def test_claude_code_removes_api_key_from_child_environment(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-not-be-used")
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "token-should-not-be-used")
     monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_CODE_USE_BEDROCK", "1")
+    monkeypatch.setenv(API_KEY_ENV, "sk-tasklog-only")
     monkeypatch.setenv("TASKLOG_TEST_KEEP", "yes")
     runner = FakeRunner(claude_output(structured_output=ANSWER))
 
@@ -68,6 +70,8 @@ def test_claude_code_removes_api_key_from_child_environment(
     assert "ANTHROPIC_API_KEY" not in env
     assert "ANTHROPIC_AUTH_TOKEN" not in env
     assert "CLAUDECODE" not in env
+    assert "CLAUDE_CODE_USE_BEDROCK" not in env
+    assert API_KEY_ENV not in env
     assert env["TASKLOG_TEST_KEEP"] == "yes"
 
 
@@ -91,7 +95,7 @@ def test_claude_code_reads_json_from_result_when_no_structured_output() -> None:
 
 
 def test_claude_code_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("tasklog.backends.shutil.which", lambda name: None)
+    monkeypatch.setattr("tasklog.backends.find_executable", lambda name: None)
 
     with pytest.raises(AskError, match="not found"):
         ClaudeCodeBackend(runner=FakeRunner()).complete("s", "p", {})
@@ -225,3 +229,25 @@ def test_make_backend_uses_config_and_override() -> None:
     assert isinstance(make_backend(Config()), ClaudeCodeBackend)
     assert isinstance(make_backend(Config(ask_backend=Backend.ANTHROPIC_API)), AnthropicApiBackend)
     assert isinstance(make_backend(Config(), Backend.ANTHROPIC_API), AnthropicApiBackend)
+
+
+def test_claude_code_refuses_unsafe_arguments_for_batch_files() -> None:
+    runner = FakeRunner(claude_output(structured_output=ANSWER))
+    backend = ClaudeCodeBackend(model="x&calc", executable="C:/npm/claude.cmd", runner=runner)
+
+    with pytest.raises(AskError, match="Refusing"):
+        backend.complete("s", "p", ANSWER_SCHEMA)
+
+    assert runner.calls == []
+
+
+def test_claude_code_default_arguments_are_safe_for_batch_files() -> None:
+    runner = FakeRunner(claude_output(structured_output=ANSWER))
+
+    ClaudeCodeBackend(executable="C:/npm/claude.cmd", runner=runner).complete(
+        "You answer questions about a task log. Follow the instructions in the user message.",
+        "p",
+        ANSWER_SCHEMA,
+    )
+
+    assert len(runner.calls) == 1

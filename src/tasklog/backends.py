@@ -1,8 +1,9 @@
 """AI backends for `tasklog ask`.
 
 - ClaudeCodeBackend runs the installed Claude Code in non-interactive mode
-  (`claude -p`). It removes ANTHROPIC_API_KEY from the child process, so Claude
-  Code always uses the user's Pro/Max plan instead of pay-per-use API billing.
+  (`claude -p`). It removes ANTHROPIC_API_KEY (and other variables that switch
+  billing) from the child process, so Claude Code always uses the user's
+  Pro/Max plan instead of pay-per-use API billing.
 - AnthropicApiBackend calls the Anthropic API with the key in
   TASKLOG_ANTHROPIC_API_KEY. It needs the optional `anthropic` package.
 
@@ -11,23 +12,35 @@ Neither backend reads or creates .env files.
 
 import json
 import os
-import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from typing import Any
 
 from tasklog.ask import AskBackend, AskError
 from tasklog.config import Backend, Config
+from tasklog.process import (
+    check_batch_arguments,
+    find_executable,
+    is_batch_file,
+    run_with_timeout,
+)
 
 API_KEY_ENV = "TASKLOG_ANTHROPIC_API_KEY"
 DEFAULT_API_MODEL = "claude-opus-5-5"
 DEFAULT_TIMEOUT_SECONDS = 120
 
-# Variables that would make Claude Code bill the API instead of the plan, and
-# variables that mark "running inside another Claude Code session".
+# Removed from the environment of the Claude Code that tasklog starts:
+# - variables that would make Claude Code bill an API key or a cloud provider
+#   instead of the Pro/Max plan,
+# - tasklog's own API key, which Claude Code does not need,
+# - variables that mark "running inside another Claude Code session".
 _REMOVED_CHILD_ENV = (
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+    API_KEY_ENV,
     "CLAUDECODE",
     "CLAUDE_CODE_ENTRYPOINT",
 )
@@ -48,7 +61,7 @@ class ClaudeCodeBackend:
         model: str | None = None,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         executable: str | None = None,
-        runner: Runner = subprocess.run,
+        runner: Runner = run_with_timeout,
     ) -> None:
         self._model = model
         self._timeout = timeout
@@ -77,6 +90,8 @@ class ClaudeCodeBackend:
         ]
         if self._model:
             command += ["--model", self._model]
+        if is_batch_file(executable):
+            check_batch_arguments(command[1:])
         return command
 
     @staticmethod
@@ -87,20 +102,20 @@ class ClaudeCodeBackend:
         return env
 
     def complete(self, system: str, prompt: str, schema: Mapping[str, Any]) -> Mapping[str, Any]:
-        executable = self._executable or shutil.which("claude")
+        executable = self._executable or find_executable("claude")
         if executable is None:
             raise AskError(
                 "Claude Code (the `claude` command) was not found. Install Claude Code, "
                 'or set "ask_backend" to "anthropic-api" in .tasklog/config.json.'
             )
         try:
+            command = self.build_command(executable, system, schema)
+        except ValueError as error:
+            raise AskError(f"Refusing to run Claude Code: {error}") from error
+        try:
             completed = self._runner(
-                self.build_command(executable, system, schema),
+                command,
                 input=prompt,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
                 timeout=self._timeout,
                 env=self.child_environment(),
             )

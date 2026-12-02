@@ -231,3 +231,11 @@ def test_export_json_to_file(initialized: Path, cli: InvokeCli) -> None:
     assert data["schema_version"] == 1
     assert data["tasks"][0]["title"] == "認証を追加"
     assert data["tasks"][0]["tags"] == ["auth"]
+
+
+def test_show_huge_id_fails_cleanly(initialized: Path, cli: InvokeCli) -> None:
+    result = cli("show", "99999999999999999999")
+
+    assert result.exit_code == 1
+    assert "too large" in result.output
+    assert "Traceback" not in result.output

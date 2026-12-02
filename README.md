@@ -161,6 +161,10 @@ uv run ruff check .   # lint
 uv run ruff format .  # format
 ```
 
+## Contributing
+
+Bug reports and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 [MIT](LICENSE)

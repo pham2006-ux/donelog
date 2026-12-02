@@ -14,6 +14,7 @@ API backend uses DEFAULT_API_MODEL.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -21,6 +22,8 @@ from pathlib import Path
 from tasklog.project import TASKLOG_DIRNAME
 
 CONFIG_FILENAME = "config.json"
+# Model names such as "claude-opus-5-5", "sonnet" or "claude-sonnet-5-5[1m]".
+_MODEL_NAME = re.compile(r"^[A-Za-z0-9._:\-\[\]]{1,100}$")
 
 
 class Backend(StrEnum):
@@ -63,9 +66,11 @@ def load_config(project_root: Path) -> Config:
         ) from error
 
     model = data.get("model")
-    if model is not None and (not isinstance(model, str) or not model.strip()):
-        raise ConfigError(f'"model" in {path} must be a model name or null.')
-    return Config(ask_backend=backend, model=model.strip() if model else None)
+    if model is not None and (not isinstance(model, str) or not _MODEL_NAME.match(model)):
+        raise ConfigError(
+            f'"model" in {path} must be null or a model name such as "claude-opus-5-5".'
+        )
+    return Config(ask_backend=backend, model=model)
 
 
 def write_default_config(project_root: Path) -> bool:

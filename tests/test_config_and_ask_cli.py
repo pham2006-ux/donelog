@@ -60,7 +60,14 @@ def test_config_switches_backend_and_model(initialized: Path) -> None:
 
 @pytest.mark.parametrize(
     "content",
-    ['{"ask_backend": "gpt"}', "not json", "[]", '{"model": 42}'],
+    [
+        '{"ask_backend": "gpt"}',
+        "not json",
+        "[]",
+        '{"model": 42}',
+        '{"model": "x&calc"}',
+        '{"model": ""}',
+    ],
 )
 def test_invalid_config_is_reported(initialized: Path, content: str) -> None:
     config_path_for(initialized).write_text(content, encoding="utf-8")
@@ -89,8 +96,8 @@ def test_ask_prints_verdict_explanation_and_evidence(
     assert "T-0001 で完了しています。" in result.output
     assert "Evidence:" in result.output
     assert "ログイン機能を作った" in result.output
-    assert "T-0042" in result.stderr  # reported as removed, never shown as evidence
-    assert "T-0042" not in result.stdout
+    assert "Removed 1 task ID" in result.stderr
+    assert "T-0042" not in result.output  # a made-up ID is never displayed
 
 
 def test_ask_accepts_question_without_quotes(
@@ -126,7 +133,7 @@ def test_ask_reports_backend_errors(
     initialized: Path, cli: InvokeCli, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cli("add", "Login")
-    monkeypatch.setattr("tasklog.backends.shutil.which", lambda name: None)
+    monkeypatch.setattr("tasklog.backends.find_executable", lambda name: None)
 
     result = cli("ask", "login?")
 

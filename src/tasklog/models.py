@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 TITLE_MAX_LENGTH = 60
+MAX_TASK_ID = 2**63 - 1  # largest INTEGER that SQLite can store
 _TASK_ID_PATTERN = re.compile(r"^(?:T-?)?0*(\d+)$", re.IGNORECASE)
 
 
@@ -54,4 +55,6 @@ def parse_task_id(text: str) -> int:
     task_id = int(match.group(1))
     if task_id < 1:
         raise ValueError(f"'{text}' is not a valid task ID. Task IDs start at T-0001.")
+    if task_id > MAX_TASK_ID:
+        raise ValueError(f"'{text}' is not a valid task ID. The number is too large.")
     return task_id

@@ -95,3 +95,13 @@ def test_gitignore_recognizes_existing_entry_variants(tmp_path: Path) -> None:
     (tmp_path / ".gitignore").write_text("/.tasklog\n", encoding="utf-8")
 
     assert add_to_gitignore(tmp_path) is False
+
+
+def test_init_handles_claude_md_that_is_not_utf8(project: Path, cli: InvokeCli) -> None:
+    original = "# ルール\n".encode("cp932")
+    (project / "CLAUDE.md").write_bytes(original)
+
+    result = cli("init", "--yes")
+
+    assert result.exit_code == 0, result.output
+    assert (project / "CLAUDE.md").read_bytes().startswith(original)

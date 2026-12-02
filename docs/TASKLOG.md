@@ -1,0 +1,160 @@
+# Task log
+
+11 tasks
+
+## T-0001 MCPサーバーと5つの道具を作った
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:42 UTC
+- Updated: 2026-12-02 05:42 UTC
+- Completed: 2026-12-02 05:42 UTC
+- Files: `src/tasklog/mcp_server.py`, `src/tasklog/cli.py`, `tests/test_mcp_server.py`
+- Tags: phase2, mcp
+
+- tasklog mcp コマンドを追加した
+- add_task / update_task / search_tasks / list_tasks / get_task を実装した
+- 呼び出し元の名前(claude-code)を agent に自動で入れるようにした
+- MCPクライアント経由のテストを追加した
+
+## T-0002 tasklog init を作った(CLAUDE.md追記・.gitignore)
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:42 UTC
+- Updated: 2026-12-02 05:42 UTC
+- Completed: 2026-12-02 05:42 UTC
+- Files: `src/tasklog/project.py`, `src/tasklog/cli.py`, `tests/test_init.py`
+- Tags: phase2, init
+
+- .tasklog/ とデータベースを作るようにした
+- .gitignore に .tasklog/ を追記するようにした
+- CLAUDE.md に記録の指示を追記する前に確認を出すようにした
+- MCP の登録コマンドを表示するようにした
+
+## T-0003 Claude Code に登録して自動記録を確認した
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:42 UTC
+- Updated: 2026-12-02 05:42 UTC
+- Completed: 2026-12-02 05:42 UTC
+- Files: `src/tasklog/mcp_server.py`
+- Tags: phase2, e2e
+
+- 一時フォルダで claude -p に作業を頼み、タスクが自動で記録されることを確認した
+- 要約の改行が文字の \n で届く問題を見つけて直した
+- このリポジトリでも tasklog init と claude mcp add を実行した
+
+## T-0004 READMEにClaude Codeへの登録手順を書いた
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:42 UTC
+- Updated: 2026-12-02 05:42 UTC
+- Completed: 2026-12-02 05:42 UTC
+- Files: `README.md`, `README.ja.md`
+- Tags: phase2, docs
+
+- 英語版と日本語版の README を書き直した
+- Windows 向けの登録手順と注意点を書いた
+- コマンド一覧と MCP の道具一覧を書いた
+
+## T-0005 AI検索 tasklog ask とバックエンド切り替えを作る
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:43 UTC
+- Updated: 2026-12-02 05:54 UTC
+- Completed: 2026-12-02 05:54 UTC
+- Tags: phase3, ask
+
+- 質問から語を取り出し、キーワードと新しさで最大100件に絞るようにした
+- claude-code(claude -p)と anthropic-api の2つのバックエンドを作った
+- 実在しないIDを取り除き、根拠がなければ「記録なし」にするようにした
+- 本物の Claude Code で、APIキーなしで7秒前後で答えが返ることを確認した
+
+## T-0006 claude-code バックエンドをプラン内で安全に動かす
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:54 UTC
+- Updated: 2026-12-02 05:54 UTC
+- Completed: 2026-12-02 05:54 UTC
+- Files: `src/tasklog/backends.py`, `tests/test_backends.py`
+- Tags: phase3, security, windows
+
+- 子プロセスから ANTHROPIC_API_KEY と ANTHROPIC_AUTH_TOKEN を外した
+- 質問とタスクは標準入力で渡し、Windows の claude.cmd で引数が壊れないようにした
+- フック・MCP・道具を切って、速く安く動くようにした
+
+## T-0007 AI検索の回答を質問と同じ言語・普通の口調にした
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:54 UTC
+- Updated: 2026-12-02 05:54 UTC
+- Completed: 2026-12-02 05:54 UTC
+- Files: `src/tasklog/ask.py`
+- Tags: phase3, prompt
+
+- ユーザーの CLAUDE.md の口調が回答に混ざる問題を見つけた
+- 言語と口調のルールを指示文に足した
+- 英語の質問に英語で答えることを確認した
+
+## T-0008 READMEにAI検索とバックエンドの説明を書いた
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:54 UTC
+- Updated: 2026-12-02 05:54 UTC
+- Completed: 2026-12-02 05:54 UTC
+- Files: `README.md`, `README.ja.md`
+- Tags: phase3, docs
+
+- tasklog ask の使い方と出力例を書いた
+- Claude Code の中で聞けば追加費用なしと書いた(F-24)
+- AI検索ではタスクの内容がAIに送られることを書いた
+
+## T-0009 公開準備(CI・CONTRIBUTING・CHANGELOG)
+
+- Status: in_progress
+- Source: ai (claude-code)
+- Created: 2026-12-02 05:55 UTC
+- Updated: 2026-12-02 05:55 UTC
+- Tags: phase4, release
+
+- GitHub Actions で Windows と Ubuntu のテストと Ruff を回す
+- CONTRIBUTING.md と CHANGELOG.md を作る
+- コードレビューの指摘を直す
+
+## T-0010 コードレビューの指摘を直した(安全性・入力チェック)
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 06:02 UTC
+- Updated: 2026-12-02 06:02 UTC
+- Completed: 2026-12-02 06:02 UTC
+- Files: `src/tasklog/process.py`, `src/tasklog/backends.py`, `src/tasklog/ask.py`, `src/tasklog/store.py`, `src/tasklog/models.py`, `src/tasklog/config.py`, `tests/test_process.py`
+- Tags: phase4, review, security
+
+- claude を探すとき、今のフォルダを除くようにした(偽の claude.bat 対策)
+- 大きすぎるIDや空の要約を、分かりやすいエラーにした
+- 子プロセスから TASKLOG_ANTHROPIC_API_KEY なども外すようにした
+- Windows のタイムアウトで子孫プロセスごと止めるようにした
+- AIの説明文の架空のIDを消し、完了の根拠がなければ判定を下げるようにした
+
+## T-0011 CI・CONTRIBUTING・CHANGELOGを作った
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 06:02 UTC
+- Updated: 2026-12-02 06:02 UTC
+- Completed: 2026-12-02 06:02 UTC
+- Files: `.github/workflows/ci.yml`, `CONTRIBUTING.md`, `CHANGELOG.md`, `.gitattributes`
+- Tags: phase4, ci, docs
+
+- GitHub Actions で Windows/Ubuntu × Python 3.11/3.14 のテストと Ruff を回すようにした
+- CONTRIBUTING.md にバグ報告と提案のしかたを書いた
+- CHANGELOG.md に 0.1.0 の変更を書いた
+- .gitattributes で改行コードを LF にそろえた

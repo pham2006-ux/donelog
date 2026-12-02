@@ -202,3 +202,41 @@ def test_ask_passes_at_most_100_tasks_to_the_ai() -> None:
 
     ((_, prompt, _),) = backend.calls
     assert prompt.count('"id": "T-') == MAX_CANDIDATES
+
+
+def test_build_answer_replaces_made_up_ids_in_the_explanation() -> None:
+    real = make_task(3, "Login")
+
+    answer = build_answer(
+        {
+            "verdict": "done",
+            "task_ids": ["T-0003"],
+            "explanation": "T-0003で完了。T-0099でも確認。",
+        },
+        [real],
+    )
+
+    assert "T-0003で完了" in answer.explanation
+    assert "T-0099" not in answer.explanation
+    assert "[unknown task]" in answer.explanation
+
+
+def test_done_verdict_needs_a_done_task() -> None:
+    open_task = make_task(4, "Login", status=Status.IN_PROGRESS)
+
+    answer = build_answer(
+        {"verdict": "done", "task_ids": ["T-0004"], "explanation": "It is done."}, [open_task]
+    )
+
+    assert answer.verdict is Verdict.IN_PROGRESS
+    assert answer.tasks == (open_task,)
+    assert answer.explanation == "None of the related tasks is marked done yet."
+
+
+def test_done_verdict_with_only_todo_evidence_becomes_not_started() -> None:
+    answer = build_answer(
+        {"verdict": "done", "task_ids": ["T-0005"], "explanation": "x"},
+        [make_task(5, "Login", status=Status.TODO)],
+    )
+
+    assert answer.verdict is Verdict.TODO

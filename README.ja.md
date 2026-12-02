@@ -161,6 +161,10 @@ uv run ruff check .   # コードの間違いを探す
 uv run ruff format .  # コードの見た目を整える
 ```
 
+## 貢献
+
+バグ報告や提案を歓迎します。やり方は [CONTRIBUTING.md](CONTRIBUTING.md) を見てください（日本語で書いて大丈夫です）。変更履歴は [CHANGELOG.md](CHANGELOG.md) にあります。
+
 ## ライセンス
 
 [MIT](LICENSE)

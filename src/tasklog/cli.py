@@ -294,8 +294,9 @@ def _print_answer(answer: Answer) -> None:
     else:
         typer.echo("Evidence: none")
     if answer.dropped_ids:
-        removed = ", ".join(answer.dropped_ids)
-        typer.echo(f"(Removed task IDs that are not in the task log: {removed})", err=True)
+        count = len(answer.dropped_ids)
+        noun = "ID" if count == 1 else "IDs"
+        typer.echo(f"(Removed {count} task {noun} that the task log does not have.)", err=True)
 
 
 @app.command()

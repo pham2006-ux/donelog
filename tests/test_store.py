@@ -310,3 +310,37 @@ def test_all_tasks_returns_tasks_in_id_order(store: TaskStore) -> None:
     store.update(1, summary="newer")
 
     assert [t.title for t in store.all_tasks()] == ["a", "b"]
+
+
+def test_parse_task_id_rejects_numbers_too_large_for_sqlite() -> None:
+    with pytest.raises(ValueError, match="too large"):
+        parse_task_id("99999999999999999999")
+
+
+def test_title_line_breaks_become_spaces(store: TaskStore) -> None:
+    task = store.add(title="first line\nsecond\tline", summary="")
+
+    assert task.title == "first line second line"
+
+
+def test_ai_tasks_need_a_summary(store: TaskStore) -> None:
+    with pytest.raises(TaskValidationError, match="Summary"):
+        store.add(title="t", summary="  ", source=Source.AI)
+
+
+def test_human_tasks_may_skip_the_summary(store: TaskStore) -> None:
+    assert store.add(title="t", summary="", source=Source.HUMAN).summary == ""
+
+
+def test_update_rejects_empty_summary(store: TaskStore) -> None:
+    task = store.add(title="t", summary="- s")
+
+    with pytest.raises(TaskValidationError):
+        store.update(task.id, summary="   ")
+
+
+def test_search_finds_files_with_windows_separators(store: TaskStore) -> None:
+    store.add(title="t", summary="", files=[r"src\tasklog\store.py"])
+
+    assert len(store.search(r"src\tasklog\store.py")) == 1
+    assert len(store.search("src/tasklog/store.py")) == 1
