@@ -68,6 +68,57 @@ claude mcp list
 
 - 登録を消すとき：`claude mcp remove tasklog`
 
+## 普通の言葉で質問する（AI検索）
+
+```powershell
+tasklog ask "ログイン機能って終わった？"
+```
+
+```text
+Answer: Done
+ログイン画面は T-0003 で作られ、T-0007 でテストも追加されています。
+
+Evidence:
+  T-0003  done         ログイン画面を作った                      2026-12-02 14:36
+  T-0007  done         ログインのテストを追加                    2026-12-02 15:10
+```
+
+答えは **Done（完了）**・**In progress（作業中）**・**Not started（未着手）**・**Not recorded（記録なし）** のどれかで、根拠にしたタスクのIDがつきます。
+表示するIDは、タスクログに実在するものだけです。AIがそれ以外のIDを返しても、表示する前に取り除きます。
+タスクが多いときは、キーワードと新しさで関係の深い100件に絞ってから、AIに渡します。
+
+### Claude Code の中で質問する（追加の費用なし）
+
+Claude Code を使っている最中なら、そのまま「ログイン機能って終わった？」と聞いてください。
+Claude Code が `search_tasks` の道具を使って答えるので、追加でAIを呼び出しません。
+
+### AIの呼び出し先（バックエンド）を選ぶ
+
+`tasklog ask` は `.tasklog/config.json` の設定を使います。
+
+```json
+{"ask_backend": "claude-code", "model": null}
+```
+
+| `ask_backend` | 動き方 | 費用 |
+| --- | --- | --- |
+| `claude-code`（初期値） | インストール済みの Claude Code を非対話モード（`claude -p`）で呼び出す | Claude の Pro/Max プランの範囲内 |
+| `anthropic-api` | Anthropic API を呼び出す | 使った分だけの従量課金 |
+
+質問ごとに選ぶこともできます：`tasklog ask --backend anthropic-api "..."`
+`model` は省略できます。`null` のときは、Claude Code の初期のモデル、API では `claude-opus-5-5` を使います。
+
+**claude-code：** tasklog は、呼び出す Claude Code の環境変数から `ANTHROPIC_API_KEY` を外します。そのため質問は必ずプランの範囲で答えられ、APIキーに課金されることはありません。
+
+**anthropic-api：** 追加のパッケージを入れ、`TASKLOG_ANTHROPIC_API_KEY` という名前の環境変数にAPIキーを入れてください。`ANTHROPIC_API_KEY` ではない理由は、それが設定されていると Claude Code 自体がプランではなくAPIの従量課金で動いてしまうためです（[サポート記事](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)）。
+
+```powershell
+uv tool install --reinstall ".[api]"
+$env:TASKLOG_ANTHROPIC_API_KEY = "sk-ant-..."   # このターミナルの中だけ有効
+```
+
+tasklog は `.env` ファイルを作ることも、読むこともありません。
+
 ## コマンド一覧
 
 | コマンド | 内容 |
@@ -78,6 +129,7 @@ claude mcp list
 | `tasklog search 語 [--status S]` | タイトル・要約・ファイル名・タグから探す。すべての語を含むものが出る |
 | `tasklog show ID` | 1件の詳細を出す |
 | `tasklog done ID` | 完了にする |
+| `tasklog ask "質問" [--backend B]` | AI検索。タスクログをもとに答える |
 | `tasklog export [--format md\|json] [-o ファイル]` | 全タスクを書き出す |
 | `tasklog mcp` | MCP サーバーを起動する（Claude Code が使う） |
 
@@ -95,13 +147,15 @@ claude mcp list
 
 ## データとプライバシー
 
-- タスクは、プロジェクトの中の `.tasklog/tasklog.db`（SQLite）に保存します。どこにも送信しません。利用状況の送信（テレメトリ）もしません。
+- タスクは、プロジェクトの中の `.tasklog/tasklog.db`（SQLite）に保存します。利用状況の送信（テレメトリ）はしません。
+- `tasklog ask` 以外の機能は、インターネットなしで動き、何も送信しません。
+- **`tasklog ask` は、質問と最大100件のタスク（タイトル・要約・ファイル名・タグ）を Claude に送ります。** 送り先は、バックエンドの設定により Claude Code または Anthropic API です。
 - `tasklog init` は `.tasklog/` を `.gitignore` に追加します。チームと共有したいときは、書き出したファイルをコミットしてください：`tasklog export --format md -o TASKLOG.md`
 
 ## 開発
 
 ```powershell
-uv sync               # 必要なライブラリを入れる
+uv sync --all-extras  # 必要なライブラリを入れる（追加の anthropic パッケージも含む）
 uv run pytest         # テストを実行する
 uv run ruff check .   # コードの間違いを探す
 uv run ruff format .  # コードの見た目を整える

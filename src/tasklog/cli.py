@@ -12,6 +12,10 @@ from typing import Annotated, NoReturn
 import typer
 
 from tasklog import __version__
+from tasklog.ask import Answer, AskError
+from tasklog.ask import ask as answer_question
+from tasklog.backends import make_backend
+from tasklog.config import Backend, ConfigError, load_config, write_default_config
 from tasklog.console import use_utf8_output
 from tasklog.export import ExportFormat, render
 from tasklog.formatting import format_task_detail, format_task_line
@@ -24,6 +28,7 @@ from tasklog.project import (
     append_claude_md_instructions,
     create_tasklog_dir,
     db_path_for,
+    find_project_root,
     has_claude_md_instructions,
     locate_db,
 )
@@ -169,6 +174,8 @@ def init(
     except (TaskStoreError, sqlite3.Error) as error:
         _fail(f"Could not create the task database: {error}")
 
+    if write_default_config(root):
+        typer.echo("Created .tasklog/config.json (AI search settings)")
     if add_to_gitignore(root):
         typer.echo("Added .tasklog/ to .gitignore")
 
@@ -270,6 +277,56 @@ def export(
     except OSError as error:
         _fail(f"Could not write {output}: {error}")
     typer.echo(f"Exported to {output}")
+
+
+_BACKEND_NAMES = {Backend.CLAUDE_CODE: "Claude Code", Backend.ANTHROPIC_API: "the Anthropic API"}
+
+
+def _print_answer(answer: Answer) -> None:
+    typer.echo(f"Answer: {answer.verdict.label}")
+    if answer.explanation:
+        typer.echo(answer.explanation)
+    typer.echo("")
+    if answer.tasks:
+        typer.echo("Evidence:")
+        for task in answer.tasks:
+            typer.echo(f"  {format_task_line(task)}")
+    else:
+        typer.echo("Evidence: none")
+    if answer.dropped_ids:
+        removed = ", ".join(answer.dropped_ids)
+        typer.echo(f"(Removed task IDs that are not in the task log: {removed})", err=True)
+
+
+@app.command()
+def ask(
+    question: Annotated[
+        list[str], typer.Argument(help='Your question, e.g. "Is the login feature done?"')
+    ],
+    backend: Annotated[
+        Backend | None,
+        typer.Option("--backend", "-b", help="AI to use (default: .tasklog/config.json)."),
+    ] = None,
+) -> None:
+    """Ask in plain words. The AI answers only from the recorded tasks."""
+    root = find_project_root(Path.cwd())
+    if root is None:
+        _fail(str(NotInitializedError(Path.cwd().resolve())))
+    try:
+        config = load_config(root)
+    except ConfigError as error:
+        _fail(str(error))
+    with _open_store() as store:
+        tasks = store.list_tasks()
+
+    chosen = backend or config.ask_backend
+    if tasks:
+        typer.echo(f"Asking {_BACKEND_NAMES[chosen]}...", err=True)
+    try:
+        answer = answer_question(" ".join(question), tasks, make_backend(config, chosen))
+    except AskError as error:
+        _fail(str(error))
+    _print_answer(answer)
 
 
 @app.command()
