@@ -272,6 +272,7 @@ source = { editable = "." }
 dependencies = [
     { name = "mcp" },
     { name = "typer" },
+    { name = "typing-extensions" },
 ]
 
 [package.optional-dependencies]
@@ -290,6 +291,7 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'api'", specifier = ">=2.16.0" },
     { name = "mcp", specifier = ">=2.3.0" },
     { name = "typer", specifier = ">=0.29.3" },
+    { name = "typing-extensions", specifier = ">=4.12" },
 ]
 provides-extras = ["api"]
 

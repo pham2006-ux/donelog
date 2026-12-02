@@ -7,10 +7,11 @@ The database is opened for each tool call, so the CLI can be used at the same ti
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, NotRequired
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from typing_extensions import TypedDict  # pydantic needs this one on Python 3.11
 
 from donelog import __version__
 from donelog.export import task_to_dict
