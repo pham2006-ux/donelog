@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from tasklog.ask import (
+from donelog.ask import (
     ANSWER_SCHEMA,
     MAX_CANDIDATES,
     AskError,
@@ -15,7 +15,7 @@ from tasklog.ask import (
     extract_terms,
     select_candidates,
 )
-from tasklog.models import Source, Status, Task
+from donelog.models import Source, Status, Task
 
 
 def make_task(task_id: int, title: str, status: Status = Status.DONE, **extra: Any) -> Task:

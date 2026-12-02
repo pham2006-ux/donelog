@@ -1,10 +1,10 @@
-# tasklog（仮称）要件定義書 v0.1
+# donelog 要件定義書 v0.1
 
 Dec 2, 2026 · @ファム
 
 ## 1. 概要
 
-tasklog（仮称）は、AIコーディングエージェントが実際にやった作業を「タスク」として自動で記録し、あとからキーワードや普通の言葉で探せるようにするオープンソースのツールです。
+donelogは、AIコーディングエージェントが実際にやった作業を「タスク」として自動で記録し、あとからキーワードや普通の言葉で探せるようにするオープンソースのツールです。
 
 - **解決したい困りごと**：AIに何を頼んで、何が終わったかを確かめるために、過去のチャットを読み返す手間がかかる。
 - **想定ユーザー**：Claude CodeなどのAIエージェントで個人開発・小規模開発をしている開発者。最初のユーザーは作者本人。
@@ -26,7 +26,7 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 
 - 要件定義書・設計書をAIと一緒に作る機能
 - CodeRabbit連携、自分で書いたコードの完了判定
-- VS Code拡張の画面、Web画面
+- VS Code拡張の画面（v0.2 で作る。11章）、Web画面
 - チームでの共有、クラウド同期
 - Claude Code以外のエージェント（Cursorなど）への公式対応（MCPなので動く可能性はあるが、v0.1ではテストしない）
 
@@ -39,7 +39,7 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 | 状態 | タスクの進み具合。todo（未着手）・in\_progress（作業中）・done（完了）の3つ |
 | エージェント | タスクを記録したAIツールの名前（例：claude-code） |
 | MCP | Model Context Protocol。AIツールに外部の「道具」を渡すための共通の仕組み |
-| MCPサーバー | tasklogの道具（タスクの追加・検索など）をAIに公開するプログラム |
+| MCPサーバー | donelogの道具（タスクの追加・検索など）をAIに公開するプログラム |
 | AI検索 | 普通の言葉の質問から、関係するタスクをAIに選んで判定してもらう検索 |
 | バックエンド | AI検索のときに呼び出すAIの種類（claude-code または anthropic-api） |
 
@@ -50,7 +50,7 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 - **F-01** AIエージェントは、作業を1つ終えるごとに `add_task` でタスクを1件記録できる。要約は「何をしたか」の箇条書き3〜5行。
 - **F-02** 作業を始めるときに状態 in\_progress で記録し、終わったら `update_task` で done にできる。
 - **F-03** 1つの依頼に複数の作業が含まれるときは、作業ごとに分けて記録する。
-- **F-04** `tasklog init` を実行すると、CLAUDE.md に「作業のたびにtasklogへ記録する」指示を追記する。既存の内容は消さず、追記の前に確認を出す。
+- **F-04** `donelog init` を実行すると、CLAUDE.md に「作業のたびにdonelogへ記録する」指示を追記する。既存の内容は消さず、追記の前に確認を出す。
 
 ### 4.2 MCPサーバーが公開する道具
 
@@ -71,7 +71,7 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 
 ### 4.4 AI検索
 
-- **F-20** `tasklog ask "ログイン機能って終わった？"` のように、普通の言葉で質問できる。
+- **F-20** `donelog ask "ログイン機能って終わった？"` のように、普通の言葉で質問できる。
 - **F-21** 回答は「完了／作業中／未着手／記録なし」の判定、根拠にしたタスクのID、1〜2文の説明の3つ。
 - **F-22** タスクログにない内容をAIに作らせない。根拠のIDは実在するものだけを表示し、存在しないIDは表示前に取り除く。
 - **F-23** AIの呼び出し先（バックエンド）は設定で切り替える。初期値は claude-code で、インストール済みのClaude Codeを非対話モード（`claude -p`）で呼び出し、ユーザーのPro/Maxプランの範囲で動かす。もう一つは anthropic-api（APIキーを使う従量課金）。
@@ -82,19 +82,19 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 
 | コマンド | 内容 |
 | --- | --- |
-| tasklog init | プロジェクトに .tasklog/ を作り、CLAUDE.mdへの追記とMCP登録の手順を表示する |
-| tasklog add "タイトル" | 人が手でタスクを追加する |
-| tasklog list \[--status\] | タスクを一覧表示する |
-| tasklog search キーワード \[--status\] | キーワードで検索する |
-| tasklog show ID | 1件の詳細を表示する |
-| tasklog done ID | タスクを完了にする |
-| tasklog ask "質問" | AI検索をする |
-| tasklog mcp | MCPサーバーを起動する（Claude Codeが使う） |
-| tasklog export \[--format\] | 全タスクを md または json で書き出す |
+| donelog init | プロジェクトに .donelog/ を作り、CLAUDE.mdへの追記とMCP登録の手順を表示する |
+| donelog add "タイトル" | 人が手でタスクを追加する |
+| donelog list \[--status\] | タスクを一覧表示する |
+| donelog search キーワード \[--status\] | キーワードで検索する |
+| donelog show ID | 1件の詳細を表示する |
+| donelog done ID | タスクを完了にする |
+| donelog ask "質問" | AI検索をする |
+| donelog mcp | MCPサーバーを起動する（Claude Codeが使う） |
+| donelog export \[--format\] | 全タスクを md または json で書き出す |
 
 ## 5. データ仕様
 
-タスクはプロジェクトごとに `.tasklog/tasklog.db`（SQLite）に保存する。
+タスクはプロジェクトごとに `.donelog/donelog.db`（SQLite）に保存する。
 
 | 項目 | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 | updated\_at | 日時（ISO 8601） | ○ | 最終更新日時 |
 | completed\_at | 日時（ISO 8601） |  | done になった日時 |
 
-- `tasklog init` のとき、`.tasklog/` を .gitignore に追加する（初期値）。チームと共有したいときは `tasklog export --format md` で書き出したファイルをコミットする。
+- `donelog init` のとき、`.donelog/` を .gitignore に追加する（初期値）。チームと共有したいときは `donelog export --format md` で書き出したファイルをコミットする。
 - データベースにスキーマのバージョン番号を持たせ、将来の項目追加に備える。
 
 ## 6. 非機能要件
@@ -125,7 +125,7 @@ v0.1では「記録・検索・AI検索」の3つだけを、Claude Codeから�
 ### 6.1 セキュリティ（APIキーと .env）
 
 - .env ファイルは作らない・読まない。APIキーはOSの環境変数だけで受け取る。
-- anthropic-api を使うときの環境変数名は `TASKLOG_ANTHROPIC_API_KEY` にする。`ANTHROPIC_API_KEY` が設定されていると、Claude Code自体がプランではなくAPIの従量課金で動いてしまうため（[Claudeサポート記事](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)）。
+- anthropic-api を使うときの環境変数名は `DONELOG_ANTHROPIC_API_KEY` にする。`ANTHROPIC_API_KEY` が設定されていると、Claude Code自体がプランではなくAPIの従量課金で動いてしまうため（[Claudeサポート記事](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)）。
 - claude-code バックエンドでClaude Codeを呼ぶときは、子プロセスの環境変数から `ANTHROPIC_API_KEY` を外し、必ずプランの範囲で動くようにする。
 - リポジトリの `.claude/settings.json` に、Claude Codeが .env を読まない設定を入れる（permissions の deny に `Read(./.env)` と `Read(./.env.*)`）。
 - APIキーやパスワードをコード・ログ・コミットに書かない。
@@ -152,9 +152,9 @@ Pythonを中心に、インストールが簡単でWindowsでも動くものを�
 
 ### フェーズ0：準備
 
-リポジトリの骨組みを作る（pyproject.toml、src/tasklog/、tests/、LICENSE、README.md、README.ja.md、.gitignore、.claude/settings.json）。
+リポジトリの骨組みを作る（pyproject.toml、src/donelog/、tests/、LICENSE、README.md、README.ja.md、.gitignore、.claude/settings.json）。
 
-- [x] `uv run tasklog --help` がWindowsで動く ✅ 完了(2026-12-02)
+- [x] `uv run donelog --help` がWindowsで動く ✅ 完了(2026-12-02)
 - [x] `uv run pytest` が通る（この時点では中身の少ないテストでよい） ✅ 完了(2026-12-02)
 
 ### フェーズ1：記録と検索の土台
@@ -167,7 +167,7 @@ SQLiteのデータベースと、タスクの追加・一覧・検索・詳細�
 
 ### フェーズ2：MCPでClaude Codeとつなぐ
 
-`tasklog mcp` と4.2の5つの道具、`tasklog init` を作る。
+`donelog mcp` と4.2の5つの道具、`donelog init` を作る。
 
 - [x] F-01〜F-04 を満たす ✅ 完了(2026-12-02)
 - [x] Claude Codeに登録して作業を頼むと、自動でタスクが記録される ✅ 完了(2026-12-02)
@@ -175,7 +175,7 @@ SQLiteのデータベースと、タスクの追加・一覧・検索・詳細�
 
 ### フェーズ3：AI検索
 
-`tasklog ask` と、バックエンド（claude-code／anthropic-api）の切り替えを作る。
+`donelog ask` と、バックエンド（claude-code／anthropic-api）の切り替えを作る。
 
 - [x] F-20〜F-25 を満たす ✅ 完了(2026-12-02)
 - [x] AIを実際に呼ばなくても試せるように、AIの部分を差し替えたテストがある ✅ 完了(2026-12-02)
@@ -185,7 +185,7 @@ SQLiteのデータベースと、タスクの追加・一覧・検索・詳細�
 
 - [x] 「10. オープンソース公開の要件」を満たす ✅ 完了(2026-12-02)
 - [x] GitHub Actionsで、WindowsとUbuntuのテストが通る ✅ 完了(2026-12-02)
-- [x] フェーズ2以降の開発作業が、tasklog 自身に記録されている ✅ 完了(2026-12-02)
+- [x] フェーズ2以降の開発作業が、donelog 自身に記録されている ✅ 完了(2026-12-02)
 
 ## 9. Claude Codeへの作業ルール
 
@@ -199,7 +199,7 @@ SQLiteのデータベースと、タスクの追加・一覧・検索・詳細�
 - git commit と push は、作者が指示したときだけ行う。
 - 既存のファイルを消すときは、事前に確認を取る。
 - .env ファイルを作成・読み込みしない。
-- フェーズ2が終わったあとは、自分の作業も tasklog に記録する。
+- フェーズ2が終わったあとは、自分の作業も donelog に記録する。
 
 ## 10. オープンソース公開の要件
 
@@ -211,4 +211,46 @@ SQLiteのデータベースと、タスクの追加・一覧・検索・詳細�
 
 **未決事項**
 
-- [ ] 正式なツール名を決める（GitHubとPyPIで空いている名前にする）
+- [x] 正式なツール名を決める（GitHubとPyPIで空いている名前にする） → **donelog** に決定。PyPI・VS Code Marketplace・Open VSX で空いていることを確認 ✅ 完了(2026-12-02)
+
+## 11. v0.2：VS Code拡張
+
+v0.2では、donelog を VS Code の拡張機能としても使えるようにする。CLI はそのまま残し、ターミナルからも画面からも、同じ記録を見られるようにする。
+
+**決まったこと（2026-12-02）**
+
+- 拡張は TypeScript で作る。中の処理は Python の donelog CLI を呼ぶ（CLI に `--json` を足した）。
+- 置き場所は、同じリポジトリの `vscode-extension/` フォルダ。
+- 公開先は VS Code Marketplace（VS Code 用）と Open VSX（Cursor・Windsurf 用）。
+
+**機能（作者が選んだもの）**
+
+- **V-01** サイドバーに、タスク一覧を状態ごとに分けて出す
+- **V-02** タスクをクリックすると、詳細（要約・ファイル・時刻）が出る
+- **V-03** AIがタスクを記録したら、一覧が自動で更新される
+- **V-04** キーワードで検索できる
+- **V-05** AIに普通の言葉で聞ける（`donelog ask` と同じ）
+- **V-06** 手でタスクを追加する・完了にする
+- **V-07** ボタン1つで、初期化と Claude Code への登録ができる
+- **V-08** 全タスクを Markdown に書き出せる
+
+**困ったときの見え方（AIの案。作者が変えてよい）**
+
+- donelog CLI が見つからないとき：「donelog が見つかりません」と出し、インストールするボタンを出す。
+- フォルダでまだ始めていないとき：サイドバーに「このフォルダで donelog を始める」ボタンを出す。
+
+**使う道具**
+
+| 用途 | 選んだもの | 理由 |
+| --- | --- | --- |
+| 言語 | TypeScript | VS Code の拡張は JavaScript か TypeScript で作る |
+| まとめる道具 | esbuild | 拡張の起動が速くなる。VS Code の公式手順でも使われている |
+| テスト | @vscode/test-cli・@vscode/test-electron | 本物の VS Code の中で拡張を動かして試せる公式の道具 |
+| 公開 | @vscode/vsce・ovsx | 拡張を配布用のファイル（.vsix）にして公開する公式の道具 |
+
+**受け入れ条件**
+
+- [ ] 拡張を入れると、サイドバーにそのフォルダのタスクが状態ごとに出る
+- [ ] Claude Code がタスクを記録すると、数秒以内に一覧が更新される
+- [ ] 検索・AIに聞く・追加・完了・書き出し・初期化が、コマンドパレットとサイドバーのボタンから使える
+- [ ] 拡張のテストが GitHub Actions で通る

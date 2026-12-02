@@ -1,6 +1,6 @@
 """SQLite storage for tasks.
 
-Each project keeps its tasks in `.tasklog/tasklog.db`. The schema version is stored
+Each project keeps its tasks in `.donelog/donelog.db`. The schema version is stored
 in SQLite's `user_version` so that future versions can migrate old databases.
 """
 
@@ -12,7 +12,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
-from tasklog.models import TITLE_MAX_LENGTH, Source, Status, Task, format_task_id
+from donelog.models import TITLE_MAX_LENGTH, Source, Status, Task, format_task_id
 
 SCHEMA_VERSION = 1
 
@@ -61,7 +61,7 @@ class TaskValidationError(TaskStoreError, ValueError):
 
 
 class SchemaVersionError(TaskStoreError):
-    """Raised when the database was created by a newer tasklog."""
+    """Raised when the database was created by a newer donelog."""
 
 
 def _utc_now() -> datetime:
@@ -329,9 +329,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     version = int(conn.execute("PRAGMA user_version").fetchone()[0])
     if version > SCHEMA_VERSION:
         raise SchemaVersionError(
-            f"This task log was created by a newer version of tasklog "
+            f"This task log was created by a newer version of donelog "
             f"(schema {version}; this version supports up to {SCHEMA_VERSION}). "
-            "Please upgrade tasklog."
+            "Please upgrade donelog."
         )
     if version < 1:
         with conn:

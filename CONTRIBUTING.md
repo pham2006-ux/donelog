@@ -1,19 +1,19 @@
-# Contributing to tasklog
+# Contributing to donelog
 
-Thank you for your interest in tasklog! Bug reports, ideas and pull requests are all welcome.
+Thank you for your interest in donelog! Bug reports, ideas and pull requests are all welcome.
 Issues may be written in English or Japanese (日本語でも大丈夫です).
 
 ## Reporting a bug
 
 Open an [issue](https://github.com/pham2006-ux/tasklog_forEasyDevelop/issues) and include:
 
-1. **What you did**: the exact command, for example `tasklog search 認証`.
+1. **What you did**: the exact command, for example `donelog search 認証`.
 2. **What you expected** to happen.
 3. **What happened instead**: copy the full output or error message.
-4. **Your environment**: the output of `tasklog --version`, your OS (e.g. Windows 11), your terminal (PowerShell, VS Code, ...), and your Python version (`python --version`).
+4. **Your environment**: the output of `donelog --version`, your OS (e.g. Windows 11), your terminal (PowerShell, VS Code, ...), and your Python version (`python --version`).
 
 Please remove anything private before posting: API keys, file paths you don't want to share, and task contents.
-Never paste the value of `TASKLOG_ANTHROPIC_API_KEY` or any other key.
+Never paste the value of `DONELOG_ANTHROPIC_API_KEY` or any other key.
 
 ## Suggesting a feature
 
@@ -51,6 +51,6 @@ Commit messages use the form `type: short description`, where `type` is one of
 
 ## Ground rules
 
-- tasklog keeps all data on the user's machine and sends no telemetry. Only `tasklog ask` talks to an AI, and only with the backend the user chose.
-- tasklog must not create or read `.env` files. API keys come only from environment variables.
+- donelog keeps all data on the user's machine and sends no telemetry. Only `donelog ask` talks to an AI, and only with the backend the user chose.
+- donelog must not create or read `.env` files. API keys come only from environment variables.
 - Windows is a first-class platform: keep paths, encodings (UTF-8) and line endings portable.

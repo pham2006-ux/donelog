@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tasklog.process import (
+from donelog.process import (
     check_batch_arguments,
     find_executable,
     is_batch_file,
@@ -89,3 +89,13 @@ def test_run_with_timeout_stops_a_slow_command() -> None:
         )
 
     assert time.monotonic() - started < 15
+
+
+def test_run_with_timeout_runs_in_the_given_folder(tmp_path: Path) -> None:
+    script = "import os, sys; sys.stdout.write(os.getcwd())"
+
+    result = run_with_timeout(
+        [sys.executable, "-c", script], input="", timeout=30, env=os.environ, cwd=tmp_path
+    )
+
+    assert os.path.normcase(result.stdout) == os.path.normcase(str(tmp_path))

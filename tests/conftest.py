@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from tasklog.cli import app
+from donelog.cli import app
 
 InvokeCli = Callable[..., Result]
 
@@ -28,7 +28,7 @@ def cli() -> InvokeCli:
 
 @pytest.fixture
 def initialized(project: Path, cli: InvokeCli) -> Path:
-    """A project where `tasklog init` has already been run."""
+    """A project where `donelog init` has already been run."""
     result = cli("init", "--yes")
     assert result.exit_code == 0, result.output
     return project

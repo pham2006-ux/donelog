@@ -1,4 +1,4 @@
-"""Core data types for tasklog."""
+"""Core data types for donelog."""
 
 import re
 from dataclasses import dataclass

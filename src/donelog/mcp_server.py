@@ -1,6 +1,6 @@
 """MCP server that lets AI agents such as Claude Code record and search tasks.
 
-Claude Code starts this with `tasklog mcp` and talks to it over stdin/stdout.
+Claude Code starts this with `donelog mcp` and talks to it over stdin/stdout.
 The database is opened for each tool call, so the CLI can be used at the same time.
 """
 
@@ -12,11 +12,11 @@ from typing import Literal
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from tasklog import __version__
-from tasklog.export import task_to_dict
-from tasklog.models import Source, Status, parse_task_id
-from tasklog.project import NotInitializedError, locate_db
-from tasklog.store import TaskStore, TaskStoreError
+from donelog import __version__
+from donelog.export import task_to_dict
+from donelog.models import Source, Status, parse_task_id
+from donelog.project import NotInitializedError, locate_db
+from donelog.store import TaskStore, TaskStoreError
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
@@ -25,7 +25,7 @@ StatusName = Literal["todo", "in_progress", "done"]
 StatusFilterName = Literal["all", "todo", "in_progress", "done"]
 
 SERVER_INSTRUCTIONS = """\
-tasklog keeps a record of the work you do in this project.
+donelog keeps a record of the work you do in this project.
 - When you start a piece of work, call add_task with status "in_progress".
 - When you finish it, call update_task with status "done" and a summary of what
   you did as 3 to 5 bullet points.
@@ -69,7 +69,7 @@ def _parse_id(task_id: str | int) -> int:
 
 def create_server(start_dir: Path) -> MCPServer:
     """Build the MCP server for the project that contains `start_dir`."""
-    server = MCPServer(name="tasklog", instructions=SERVER_INSTRUCTIONS, version=__version__)
+    server = MCPServer(name="donelog", instructions=SERVER_INSTRUCTIONS, version=__version__)
 
     @contextmanager
     def open_store() -> Iterator[TaskStore]:
@@ -77,8 +77,8 @@ def create_server(start_dir: Path) -> MCPServer:
             db_path = locate_db(start_dir)
         except NotInitializedError as error:
             raise ToolError(
-                f"tasklog is not set up for {error.start}. "
-                "Ask the user to run `tasklog init` in the project folder."
+                f"donelog is not set up for {error.start}. "
+                "Ask the user to run `donelog init` in the project folder."
             ) from error
         try:
             with TaskStore.open(db_path) as store:

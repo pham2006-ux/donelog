@@ -7,16 +7,16 @@ import pytest
 from mcp import Client
 from mcp.types import Implementation
 
-from tasklog.mcp_server import create_server
-from tasklog.project import create_tasklog_dir, db_path_for
-from tasklog.store import TaskStore
+from donelog.mcp_server import create_server
+from donelog.project import create_donelog_dir, db_path_for
+from donelog.store import TaskStore
 
 EXPECTED_TOOLS = {"add_task", "update_task", "search_tasks", "list_tasks", "get_task"}
 
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    create_tasklog_dir(tmp_path)
+    create_donelog_dir(tmp_path)
     TaskStore.open(db_path_for(tmp_path)).close()
     return tmp_path
 
@@ -168,7 +168,7 @@ def test_tools_explain_setup_when_project_is_not_initialized(tmp_path: Path) -> 
     is_error, message = call(tmp_path, "list_tasks", {})
 
     assert is_error
-    assert "tasklog init" in message
+    assert "donelog init" in message
 
 
 def test_escaped_line_breaks_in_summary_become_real_lines(project: Path) -> None:

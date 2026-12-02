@@ -1,12 +1,12 @@
 # Claude Code personal settings
 .claude/settings.local.json
 
-# Secrets (tasklog never creates or reads .env, but keep them out of git just in case)
+# Secrets (donelog never creates or reads .env, but keep them out of git just in case)
 .env
 .env.*
 
-# tasklog data (each project's task database)
-.tasklog/
+# donelog data (each project's task database)
+.donelog/
 
 # Python
 __pycache__/

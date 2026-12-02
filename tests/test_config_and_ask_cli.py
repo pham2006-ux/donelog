@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from conftest import InvokeCli
 
-from tasklog.config import Backend, Config, ConfigError, config_path_for, load_config
+from donelog.config import Backend, Config, ConfigError, config_path_for, load_config
 
 
 class FakeBackend:
@@ -21,7 +21,7 @@ class FakeBackend:
 
 @pytest.fixture
 def fake_ai(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Replace the real AI in `tasklog ask`; returns what the CLI asked for."""
+    """Replace the real AI in `donelog ask`; returns what the CLI asked for."""
     state: dict[str, Any] = {"reply": {"verdict": "not_found", "task_ids": [], "explanation": ""}}
 
     def fake_make_backend(config: Config, override: Backend | None = None) -> FakeBackend:
@@ -30,7 +30,7 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         state["backend"] = FakeBackend(state["reply"])
         return state["backend"]
 
-    monkeypatch.setattr("tasklog.cli.make_backend", fake_make_backend)
+    monkeypatch.setattr("donelog.cli.make_backend", fake_make_backend)
     return state
 
 
@@ -76,7 +76,7 @@ def test_invalid_config_is_reported(initialized: Path, content: str) -> None:
         load_config(initialized)
 
 
-# --- tasklog ask ------------------------------------------------------------------
+# --- donelog ask ------------------------------------------------------------------
 
 
 def test_ask_prints_verdict_explanation_and_evidence(
@@ -133,7 +133,7 @@ def test_ask_reports_backend_errors(
     initialized: Path, cli: InvokeCli, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cli("add", "Login")
-    monkeypatch.setattr("tasklog.backends.find_executable", lambda name: None)
+    monkeypatch.setattr("donelog.backends.find_executable", lambda name: None)
 
     result = cli("ask", "login?")
 
@@ -145,7 +145,7 @@ def test_ask_without_init_explains_setup(project: Path, cli: InvokeCli) -> None:
     result = cli("ask", "anything?")
 
     assert result.exit_code == 1
-    assert "tasklog init" in result.output
+    assert "donelog init" in result.output
 
 
 def test_ask_reports_broken_config(initialized: Path, cli: InvokeCli) -> None:

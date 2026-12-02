@@ -1,6 +1,6 @@
 # Task log
 
-12 tasks
+14 tasks
 
 ## T-0001 MCPサーバーと5つの道具を作った
 
@@ -176,3 +176,35 @@
 - pyproject.toml の authors を pham2006-ux に変えた
 - 本名を公開ファイルから外すため(本人の承認あり)
 - ruff と pytest(172件)が通ることを確認した
+
+## T-0013 正式名をdonelogにし、履歴のメアドと本名を書き換えた
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 07:04 UTC
+- Updated: 2026-12-02 07:04 UTC
+- Completed: 2026-12-02 07:04 UTC
+- Files: `src/donelog/`, `pyproject.toml`, `LICENSE`, `README.md`, `README.ja.md`, `CHANGELOG.md`, `donelog 要件定義書 v0.1.md`
+- Tags: rename, privacy, git
+
+- 過去7件のコミットの作者を pham2006-ux の隠しメアドにした（git filter-repo、強制プッシュ）
+- 古い LICENSE と pyproject.toml の本名も履歴から消した
+- tasklog を donelog に改名した（パッケージ、コマンド、.donelog/、環境変数、MCP名）
+- PyPI・VS Code Marketplace・Open VSX で donelog が空いていることを確認した
+- Claude Code への登録を donelog でやり直し、接続を確認した
+
+## T-0014 CLIに--jsonとinit --connect-claudeを足した
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 07:04 UTC
+- Updated: 2026-12-02 07:04 UTC
+- Completed: 2026-12-02 07:04 UTC
+- Files: `src/donelog/cli.py`, `src/donelog/output.py`, `src/donelog/connect.py`, `src/donelog/process.py`, `tests/test_json_output.py`, `tests/test_connect.py`
+- Tags: cli, json, vscode, mcp
+
+- init/add/list/search/show/done/ask/export に --json を足した（ok・data・error の1行JSON）
+- エラーに種類（not_initialized など）を付けた
+- init --connect-claude で claude mcp add をプロジェクトのフォルダで実行するようにした
+- 登録済みのときは already_registered と返す。本物の Claude Code で確認した
+- テストを 172 件から 211 件に増やした

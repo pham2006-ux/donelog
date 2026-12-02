@@ -1,5 +1,5 @@
 [project]
-name = "tasklog"
+name = "donelog"
 version = "0.1.0"
 description = "Automatically record what your AI coding agent did as tasks, and search them later."
 readme = "README.md"
@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.scripts]
-tasklog = "tasklog.cli:run"
+donelog = "donelog.cli:run"
 
 [project.optional-dependencies]
 api = [

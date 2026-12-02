@@ -72,6 +72,7 @@ def run_with_timeout(
     input: str,
     timeout: float,
     env: Mapping[str, str],
+    cwd: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command, send `input` on stdin, and collect its UTF-8 output.
 
@@ -88,6 +89,7 @@ def run_with_timeout(
         encoding="utf-8",
         errors="replace",
         env=dict(env),
+        cwd=cwd,
     ) as process:
         try:
             stdout, stderr = process.communicate(input=input, timeout=timeout)

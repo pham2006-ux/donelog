@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tasklog.models import Source, Status, format_task_id, parse_task_id
-from tasklog.store import (
+from donelog.models import Source, Status, format_task_id, parse_task_id
+from donelog.store import (
     SCHEMA_VERSION,
     SchemaVersionError,
     TaskNotFoundError,
@@ -18,7 +18,7 @@ from tasklog.store import (
 
 @pytest.fixture
 def db_path(tmp_path: Path) -> Path:
-    return tmp_path / "tasklog.db"
+    return tmp_path / "donelog.db"
 
 
 def make_fake_clock() -> Callable[[], datetime]:
@@ -340,7 +340,7 @@ def test_update_rejects_empty_summary(store: TaskStore) -> None:
 
 
 def test_search_finds_files_with_windows_separators(store: TaskStore) -> None:
-    store.add(title="t", summary="", files=[r"src\tasklog\store.py"])
+    store.add(title="t", summary="", files=[r"src\donelog\store.py"])
 
-    assert len(store.search(r"src\tasklog\store.py")) == 1
-    assert len(store.search("src/tasklog/store.py")) == 1
+    assert len(store.search(r"src\donelog\store.py")) == 1
+    assert len(store.search("src/donelog/store.py")) == 1

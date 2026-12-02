@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
-from tasklog.models import Status, Task, format_task_id, parse_task_id
+from donelog.models import Status, Task, format_task_id, parse_task_id
 
 MAX_CANDIDATES = 100
 _SUMMARY_LIMIT = 600

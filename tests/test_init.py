@@ -2,21 +2,21 @@ from pathlib import Path
 
 from conftest import InvokeCli
 
-from tasklog.project import CLAUDE_MD_END, CLAUDE_MD_START, add_to_gitignore
+from donelog.project import CLAUDE_MD_END, CLAUDE_MD_START, add_to_gitignore
 
 
 def test_init_creates_folder_database_and_gitignore(project: Path, cli: InvokeCli) -> None:
     result = cli("init", "--yes")
 
     assert result.exit_code == 0, result.output
-    assert (project / ".tasklog" / "tasklog.db").is_file()
-    assert ".tasklog/" in (project / ".gitignore").read_text(encoding="utf-8")
+    assert (project / ".donelog" / "donelog.db").is_file()
+    assert ".donelog/" in (project / ".gitignore").read_text(encoding="utf-8")
 
 
 def test_init_shows_mcp_registration_command(project: Path, cli: InvokeCli) -> None:
     result = cli("init", "--yes")
 
-    assert "claude mcp add tasklog --" in result.output
+    assert "claude mcp add --scope local donelog --" in result.output
     assert "mcp" in result.output
 
 
@@ -67,7 +67,7 @@ def test_init_twice_does_not_duplicate_anything(project: Path, cli: InvokeCli) -
     claude_md = (project / "CLAUDE.md").read_text(encoding="utf-8")
     assert claude_md.count(CLAUDE_MD_START) == 1
     gitignore = (project / ".gitignore").read_text(encoding="utf-8")
-    assert gitignore.count(".tasklog/") == 1
+    assert gitignore.count(".donelog/") == 1
     assert "keep me" in cli("list").output
 
 
@@ -88,11 +88,11 @@ def test_gitignore_entry_is_appended_after_existing_lines(tmp_path: Path) -> Non
 
     lines = (tmp_path / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert lines[0] == "node_modules/"
-    assert lines[-1] == ".tasklog/"
+    assert lines[-1] == ".donelog/"
 
 
 def test_gitignore_recognizes_existing_entry_variants(tmp_path: Path) -> None:
-    (tmp_path / ".gitignore").write_text("/.tasklog\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text("/.donelog\n", encoding="utf-8")
 
     assert add_to_gitignore(tmp_path) is False
 

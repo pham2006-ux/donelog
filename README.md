@@ -1,4 +1,4 @@
-# tasklog (working title)
+# donelog
 
 [日本語版 README](README.ja.md)
 
@@ -6,13 +6,13 @@
 
 > **Status:** under development. v0.1.0 is not released yet.
 
-- tasklog records each piece of work your AI coding agent (Claude Code) does as a **task**, automatically, through MCP.
+- donelog records each piece of work your AI coding agent (Claude Code) does as a **task**, automatically, through MCP.
 - You can list and search those tasks later by keyword or status. Short Japanese words such as 「認証」 work too.
 - You can ask in plain words, like "Is the login feature done?", and get an answer backed by real task IDs.
 
 ## Installation
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. tasklog is not on PyPI yet, so install it from the repository:
+You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. donelog is not on PyPI yet, so install it from the repository:
 
 ```sh
 git clone https://github.com/pham2006-ux/tasklog_forEasyDevelop.git
@@ -23,7 +23,7 @@ uv tool install .
 Check that it works (open a new terminal first):
 
 ```sh
-tasklog --version
+donelog --version
 ```
 
 If the command is not found, run `uv tool update-shell` and open a new terminal.
@@ -33,45 +33,51 @@ If the command is not found, run `uv tool update-shell` and open a new terminal.
 Run these in the folder of the project you want to track:
 
 ```sh
-tasklog init                      # create .tasklog/ and add instructions to CLAUDE.md
-tasklog add "Write the README"    # add a task by hand
-tasklog list                      # newest first
-tasklog search 認証               # keyword search
-tasklog done T-0001               # mark as done
+donelog init                      # create .donelog/ and add instructions to CLAUDE.md
+donelog add "Write the README"    # add a task by hand
+donelog list                      # newest first
+donelog search 認証               # keyword search
+donelog done T-0001               # mark as done
 ```
 
 ## Connect to Claude Code
 
-`tasklog init` prints the exact command for your machine. With the installation above it is:
+The easiest way is to let donelog do it. Run this **in your project folder**:
 
 ```sh
-claude mcp add tasklog -- tasklog mcp
+donelog init --connect-claude
 ```
 
-Run it **in your project folder**. The server is registered for that project only (the `local` scope).
+This runs `claude mcp add` for you. You can also run it yourself: `donelog init` prints the exact command for your machine, for example:
+
+```sh
+claude mcp add --scope local donelog -- /home/you/.local/bin/donelog mcp
+```
+
+The server is registered for that project only (the `local` scope).
 Then restart Claude Code and check the connection:
 
 ```sh
 claude mcp list
 ```
 
-You should see `tasklog: ... ✓ Connected`. From now on, Claude Code records its work with the `add_task` and `update_task` tools, following the instructions that `tasklog init` added to `CLAUDE.md`.
+You should see `donelog: ... ✓ Connected`. From now on, Claude Code records its work with the `add_task` and `update_task` tools, following the instructions that `donelog init` added to `CLAUDE.md`.
 
 ### Windows notes
 
 - Use PowerShell or the VS Code terminal. Run the commands one by one.
-- If you run tasklog from a clone with `uv run` instead of `uv tool install`, `tasklog init` prints a command with the full path to Python, for example:
+- If you run donelog from a clone with `uv run` instead of `uv tool install`, `donelog init` prints a command with the full path to Python, for example:
 
   ```powershell
-  claude mcp add tasklog -- "C:\path\to\tasklog\.venv\Scripts\python.exe" -m tasklog mcp
+  claude mcp add --scope local donelog -- "C:\path\to\donelog\.venv\Scripts\python.exe" -m donelog mcp
   ```
 
-- To remove the registration: `claude mcp remove tasklog`
+- To remove the registration: `claude mcp remove donelog`
 
 ## Ask in plain words (AI search)
 
 ```sh
-tasklog ask "Is the login feature done?"
+donelog ask "Is the login feature done?"
 ```
 
 ```text
@@ -84,8 +90,8 @@ Evidence:
 ```
 
 The answer is one of **Done**, **In progress**, **Not started** or **Not recorded**, with the IDs of the tasks it is based on.
-tasklog only shows IDs that really exist in your task log; anything else the AI returns is removed.
-With many tasks, tasklog first picks the 100 most related (by keywords and newness) and sends only those.
+donelog only shows IDs that really exist in your task log; anything else the AI returns is removed.
+With many tasks, donelog first picks the 100 most related (by keywords and newness) and sends only those.
 
 ### Inside Claude Code (no extra cost)
 
@@ -94,7 +100,7 @@ Claude Code answers with the `search_tasks` tool, so no extra AI call is made.
 
 ### Choosing the AI (backend)
 
-`tasklog ask` uses the backend set in `.tasklog/config.json`:
+`donelog ask` uses the backend set in `.donelog/config.json`:
 
 ```json
 {"ask_backend": "claude-code", "model": null}
@@ -105,35 +111,46 @@ Claude Code answers with the `search_tasks` tool, so no extra AI call is made.
 | `claude-code` (default) | Runs your installed Claude Code in non-interactive mode (`claude -p`) | Included in your Claude Pro/Max plan |
 | `anthropic-api` | Calls the Anthropic API | Pay per use |
 
-You can also choose per question: `tasklog ask --backend anthropic-api "..."`.
+You can also choose per question: `donelog ask --backend anthropic-api "..."`.
 `model` is optional; `null` means Claude Code's default model, or `claude-opus-5-5` for the API.
 
-**claude-code:** tasklog removes `ANTHROPIC_API_KEY` from the environment of the Claude Code it starts, so the question is always answered within your plan, never billed to an API key.
+**claude-code:** donelog removes `ANTHROPIC_API_KEY` from the environment of the Claude Code it starts, so the question is always answered within your plan, never billed to an API key.
 
-**anthropic-api:** install the optional package and set the key in an environment variable named `TASKLOG_ANTHROPIC_API_KEY` (not `ANTHROPIC_API_KEY`: if that one is set, Claude Code itself switches from your plan to API billing; see [this support article](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)).
+**anthropic-api:** install the optional package and set the key in an environment variable named `DONELOG_ANTHROPIC_API_KEY` (not `ANTHROPIC_API_KEY`: if that one is set, Claude Code itself switches from your plan to API billing; see [this support article](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)).
 
 ```powershell
 uv tool install --reinstall ".[api]"
-$env:TASKLOG_ANTHROPIC_API_KEY = "sk-ant-..."   # this terminal only
+$env:DONELOG_ANTHROPIC_API_KEY = "sk-ant-..."   # this terminal only
 ```
 
-tasklog never creates or reads `.env` files.
+donelog never creates or reads `.env` files.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `tasklog init` | Create `.tasklog/`, add it to `.gitignore`, add instructions to `CLAUDE.md` (asks first), show how to register the MCP server |
-| `tasklog add "title"` | Add a task by hand (`-m` summary, `--status`, `-f` file, `-t` tag) |
-| `tasklog list [--status S]` | List tasks, newest first |
-| `tasklog search WORDS [--status S]` | Search the title, summary, files and tags. Every word must match |
-| `tasklog show ID` | Show one task |
-| `tasklog done ID` | Mark a task as done |
-| `tasklog ask "question" [--backend B]` | AI search: answer from the task log |
-| `tasklog export [--format md\|json] [-o FILE]` | Export all tasks |
-| `tasklog mcp` | Start the MCP server (Claude Code runs this) |
+| `donelog init [--connect-claude]` | Create `.donelog/`, add it to `.gitignore`, add instructions to `CLAUDE.md` (asks first), and register the MCP server with Claude Code (`--connect-claude`) or show how to |
+| `donelog add "title"` | Add a task by hand (`-m` summary, `--status`, `-f` file, `-t` tag) |
+| `donelog list [--status S]` | List tasks, newest first |
+| `donelog search WORDS [--status S]` | Search the title, summary, files and tags. Every word must match |
+| `donelog show ID` | Show one task |
+| `donelog done ID` | Mark a task as done |
+| `donelog ask "question" [--backend B]` | AI search: answer from the task log |
+| `donelog export [--format md\|json] [-o FILE]` | Export all tasks |
+| `donelog mcp` | Start the MCP server (Claude Code runs this) |
 
 Status is one of `todo`, `in_progress`, `done` (or `all` for filters). IDs look like `T-0001`; `1` also works.
+
+### JSON output for scripts and editors
+
+Add `--json` to `init`, `add`, `list`, `search`, `show`, `done`, `ask` or `export -o FILE` to get exactly one line of JSON. The VS Code extension uses this.
+
+```json
+{"ok": true, "data": {"count": 1, "truncated": false, "tasks": [{"display_id": "T-0001", "title": "...", "status": "done"}]}}
+{"ok": false, "error": {"code": "not_initialized", "message": "..."}}
+```
+
+Error codes: `not_initialized`, `not_found`, `invalid`, `config`, `ask_failed`, `database`, `io`. The exit code is 1 when `ok` is false. With `--json`, `init` never asks questions: add `--yes` to update `CLAUDE.md`.
 
 ## MCP tools
 
@@ -147,10 +164,10 @@ Status is one of `todo`, `in_progress`, `done` (or `all` for filters). IDs look 
 
 ## Data and privacy
 
-- Tasks are stored in `.tasklog/tasklog.db` (SQLite) inside your project. There is no telemetry.
-- Everything except `tasklog ask` works offline and sends nothing.
-- **`tasklog ask` sends your question and up to 100 tasks (titles, summaries, file names, tags) to Claude**, through Claude Code or the Anthropic API, depending on the backend.
-- `tasklog init` adds `.tasklog/` to `.gitignore`. To share tasks with your team, commit an export instead: `tasklog export --format md -o TASKLOG.md`.
+- Tasks are stored in `.donelog/donelog.db` (SQLite) inside your project. There is no telemetry.
+- Everything except `donelog ask` works offline and sends nothing.
+- **`donelog ask` sends your question and up to 100 tasks (titles, summaries, file names, tags) to Claude**, through Claude Code or the Anthropic API, depending on the backend.
+- `donelog init` adds `.donelog/` to `.gitignore`. To share tasks with your team, commit an export instead: `donelog export --format md -o DONELOG.md`.
 
 ## Development
 

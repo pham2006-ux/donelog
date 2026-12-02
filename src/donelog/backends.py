@@ -1,11 +1,11 @@
-"""AI backends for `tasklog ask`.
+"""AI backends for `donelog ask`.
 
 - ClaudeCodeBackend runs the installed Claude Code in non-interactive mode
   (`claude -p`). It removes ANTHROPIC_API_KEY (and other variables that switch
   billing) from the child process, so Claude Code always uses the user's
   Pro/Max plan instead of pay-per-use API billing.
 - AnthropicApiBackend calls the Anthropic API with the key in
-  TASKLOG_ANTHROPIC_API_KEY. It needs the optional `anthropic` package.
+  DONELOG_ANTHROPIC_API_KEY. It needs the optional `anthropic` package.
 
 Neither backend reads or creates .env files.
 """
@@ -16,23 +16,23 @@ import subprocess
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from tasklog.ask import AskBackend, AskError
-from tasklog.config import Backend, Config
-from tasklog.process import (
+from donelog.ask import AskBackend, AskError
+from donelog.config import Backend, Config
+from donelog.process import (
     check_batch_arguments,
     find_executable,
     is_batch_file,
     run_with_timeout,
 )
 
-API_KEY_ENV = "TASKLOG_ANTHROPIC_API_KEY"
+API_KEY_ENV = "DONELOG_ANTHROPIC_API_KEY"
 DEFAULT_API_MODEL = "claude-opus-5-5"
 DEFAULT_TIMEOUT_SECONDS = 120
 
-# Removed from the environment of the Claude Code that tasklog starts:
+# Removed from the environment of the Claude Code that donelog starts:
 # - variables that would make Claude Code bill an API key or a cloud provider
 #   instead of the Pro/Max plan,
-# - tasklog's own API key, which Claude Code does not need,
+# - donelog's own API key, which Claude Code does not need,
 # - variables that mark "running inside another Claude Code session".
 _REMOVED_CHILD_ENV = (
     "ANTHROPIC_API_KEY",
@@ -106,7 +106,7 @@ class ClaudeCodeBackend:
         if executable is None:
             raise AskError(
                 "Claude Code (the `claude` command) was not found. Install Claude Code, "
-                'or set "ask_backend" to "anthropic-api" in .tasklog/config.json.'
+                'or set "ask_backend" to "anthropic-api" in .donelog/config.json.'
             )
         try:
             command = self.build_command(executable, system, schema)
@@ -160,7 +160,7 @@ class ClaudeCodeBackend:
 
 
 class AnthropicApiBackend:
-    """Answer with the Anthropic API (pay per use, key from TASKLOG_ANTHROPIC_API_KEY)."""
+    """Answer with the Anthropic API (pay per use, key from DONELOG_ANTHROPIC_API_KEY)."""
 
     def __init__(
         self,
@@ -180,7 +180,7 @@ class AnthropicApiBackend:
         except ImportError as error:
             raise AskError(
                 "The anthropic-api backend needs the optional `anthropic` package. "
-                'Reinstall tasklog with it, for example: uv tool install --reinstall ".[api]"'
+                'Reinstall donelog with it, for example: uv tool install --reinstall ".[api]"'
             ) from error
         # Pass the key explicitly so the SDK never falls back to ANTHROPIC_API_KEY.
         return anthropic.Anthropic(api_key=api_key, timeout=self._timeout, max_retries=2)
@@ -237,7 +237,7 @@ def _describe_api_error(error: Exception) -> str:
     if isinstance(error, anthropic.PermissionDeniedError):
         return "This API key is not allowed to use this model."
     if isinstance(error, anthropic.NotFoundError):
-        return 'The model was not found. Check "model" in .tasklog/config.json.'
+        return 'The model was not found. Check "model" in .donelog/config.json.'
     if isinstance(error, anthropic.RateLimitError):
         return "The Anthropic API is rate limiting requests. Please try again later."
     if isinstance(error, anthropic.APIStatusError):

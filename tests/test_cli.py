@@ -3,7 +3,7 @@ from pathlib import Path
 
 from conftest import InvokeCli
 
-from tasklog import __version__
+from donelog import __version__
 
 # --- basics ---------------------------------------------------------------
 
@@ -19,7 +19,7 @@ def test_version_option_prints_package_version(cli: InvokeCli) -> None:
     result = cli("--version")
 
     assert result.exit_code == 0
-    assert result.output.strip() == f"tasklog {__version__}"
+    assert result.output.strip() == f"donelog {__version__}"
 
 
 def test_running_without_arguments_shows_help(cli: InvokeCli) -> None:
@@ -35,11 +35,11 @@ def test_commands_explain_how_to_set_up_when_not_initialized(project: Path, cli:
     result = cli("list")
 
     assert result.exit_code == 1
-    assert "tasklog init" in result.output
-    assert not (project / ".tasklog").exists()
+    assert "donelog init" in result.output
+    assert not (project / ".donelog").exists()
 
 
-def test_commands_find_tasklog_in_a_parent_folder(
+def test_commands_find_donelog_in_a_parent_folder(
     initialized: Path, cli: InvokeCli, monkeypatch
 ) -> None:
     cli("add", "From the root")

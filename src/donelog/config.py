@@ -1,13 +1,13 @@
-"""Per-project settings in `.tasklog/config.json`.
+"""Per-project settings in `.donelog/config.json`.
 
 Example:
     {"ask_backend": "claude-code", "model": null}
 
-`ask_backend` chooses which AI answers `tasklog ask`:
+`ask_backend` chooses which AI answers `donelog ask`:
 - "claude-code" (default): runs the installed Claude Code (`claude -p`) within
   your Pro/Max plan. No API key, no extra cost.
 - "anthropic-api": calls the Anthropic API with the key in the
-  TASKLOG_ANTHROPIC_API_KEY environment variable (pay per use).
+  DONELOG_ANTHROPIC_API_KEY environment variable (pay per use).
 
 `model` is optional. When null, Claude Code uses its own default model and the
 API backend uses DEFAULT_API_MODEL.
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from tasklog.project import TASKLOG_DIRNAME
+from donelog.project import DONELOG_DIRNAME
 
 CONFIG_FILENAME = "config.json"
 # Model names such as "claude-opus-5-5", "sonnet" or "claude-sonnet-5-5[1m]".
@@ -42,7 +42,7 @@ class Config:
 
 
 def config_path_for(project_root: Path) -> Path:
-    return project_root / TASKLOG_DIRNAME / CONFIG_FILENAME
+    return project_root / DONELOG_DIRNAME / CONFIG_FILENAME
 
 
 def load_config(project_root: Path) -> Config:

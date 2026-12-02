@@ -3,7 +3,7 @@
 import unicodedata
 from datetime import datetime
 
-from tasklog.models import Status, Task
+from donelog.models import Status, Task
 
 TITLE_COLUMN_WIDTH = 40
 _STATUS_COLUMN_WIDTH = max(len(status.value) for status in Status)
@@ -48,7 +48,7 @@ def format_task_line(task: Task) -> str:
 
 
 def format_task_detail(task: Task) -> str:
-    """Several lines for `tasklog show`."""
+    """Several lines for `donelog show`."""
     source = task.source.value + (f" ({task.agent})" if task.agent else "")
     lines = [
         f"{task.display_id}  {task.title}",

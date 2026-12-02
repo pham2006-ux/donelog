@@ -1,18 +1,18 @@
-"""Find and set up the `.tasklog/` folder of a project."""
+"""Find and set up the `.donelog/` folder of a project."""
 
 from pathlib import Path
 
-TASKLOG_DIRNAME = ".tasklog"
-DB_FILENAME = "tasklog.db"
-GITIGNORE_ENTRY = f"{TASKLOG_DIRNAME}/"
+DONELOG_DIRNAME = ".donelog"
+DB_FILENAME = "donelog.db"
+GITIGNORE_ENTRY = f"{DONELOG_DIRNAME}/"
 CLAUDE_MD_FILENAME = "CLAUDE.md"
-CLAUDE_MD_START = "<!-- tasklog:start -->"
-CLAUDE_MD_END = "<!-- tasklog:end -->"
+CLAUDE_MD_START = "<!-- donelog:start -->"
+CLAUDE_MD_END = "<!-- donelog:end -->"
 CLAUDE_MD_INSTRUCTIONS = f"""{CLAUDE_MD_START}
-## Task log (tasklog)
+## Task log (donelog)
 
-This project records the work done by AI agents with tasklog.
-Use the `tasklog` MCP tools every time you work:
+This project records the work done by AI agents with donelog.
+Use the `donelog` MCP tools every time you work:
 
 - When you start a piece of work, call `add_task` with `status: "in_progress"`,
   a short title (60 characters or fewer) and a one-line summary of the plan.
@@ -28,7 +28,7 @@ Use the `tasklog` MCP tools every time you work:
 class NotInitializedError(Exception):
     def __init__(self, start: Path) -> None:
         super().__init__(
-            f"tasklog is not set up in {start} or any parent folder. Run `tasklog init` first."
+            f"donelog is not set up in {start} or any parent folder. Run `donelog init` first."
         )
         self.start = start
 
@@ -44,16 +44,16 @@ def _read_keeping_newlines(path: Path) -> str:
 
 
 def find_project_root(start: Path) -> Path | None:
-    """Return the nearest folder (start or a parent) that has `.tasklog/`."""
+    """Return the nearest folder (start or a parent) that has `.donelog/`."""
     current = start.resolve()
     for folder in (current, *current.parents):
-        if (folder / TASKLOG_DIRNAME).is_dir():
+        if (folder / DONELOG_DIRNAME).is_dir():
             return folder
     return None
 
 
 def db_path_for(project_root: Path) -> Path:
-    return project_root / TASKLOG_DIRNAME / DB_FILENAME
+    return project_root / DONELOG_DIRNAME / DB_FILENAME
 
 
 def locate_db(start: Path) -> Path:
@@ -64,9 +64,9 @@ def locate_db(start: Path) -> Path:
     return db_path_for(root)
 
 
-def create_tasklog_dir(project_root: Path) -> bool:
-    """Create `.tasklog/`. Return False if it already existed."""
-    folder = project_root / TASKLOG_DIRNAME
+def create_donelog_dir(project_root: Path) -> bool:
+    """Create `.donelog/`. Return False if it already existed."""
+    folder = project_root / DONELOG_DIRNAME
     if folder.is_dir():
         return False
     folder.mkdir(parents=True)
@@ -74,11 +74,11 @@ def create_tasklog_dir(project_root: Path) -> bool:
 
 
 def add_to_gitignore(project_root: Path) -> bool:
-    """Add `.tasklog/` to .gitignore. Return False if it was already there."""
+    """Add `.donelog/` to .gitignore. Return False if it was already there."""
     gitignore = project_root / ".gitignore"
     existing = _read_keeping_newlines(gitignore)
     known = {line.strip().rstrip("/").lstrip("/") for line in existing.splitlines()}
-    if TASKLOG_DIRNAME in known:
+    if DONELOG_DIRNAME in known:
         return False
 
     newline = "\r\n" if "\r\n" in existing else "\n"
@@ -86,7 +86,7 @@ def add_to_gitignore(project_root: Path) -> bool:
     if existing:
         if not existing.endswith("\n"):
             lines.append("")  # finish the last line of the existing file
-        lines.extend(["", "# tasklog data"])
+        lines.extend(["", "# donelog data"])
     lines.append(GITIGNORE_ENTRY)
     with gitignore.open("a", encoding="utf-8", newline="") as file:
         file.write(newline.join(lines) + newline)
@@ -98,7 +98,7 @@ def has_claude_md_instructions(project_root: Path) -> bool:
 
 
 def append_claude_md_instructions(project_root: Path) -> None:
-    """Append the tasklog instructions to CLAUDE.md, keeping what is already there."""
+    """Append the donelog instructions to CLAUDE.md, keeping what is already there."""
     claude_md = project_root / CLAUDE_MD_FILENAME
     existing = _read_keeping_newlines(claude_md)
     newline = "\r\n" if "\r\n" in existing else "\n"

@@ -1,14 +1,14 @@
 import json
 
-from tasklog.export import ExportFormat, render
-from tasklog.formatting import (
+from donelog.export import ExportFormat, render
+from donelog.formatting import (
     TITLE_COLUMN_WIDTH,
     display_width,
     fit_to_width,
     format_task_detail,
     format_task_line,
 )
-from tasklog.models import Source, Status, Task
+from donelog.models import Source, Status, Task
 
 
 def make_task(**overrides: object) -> Task:

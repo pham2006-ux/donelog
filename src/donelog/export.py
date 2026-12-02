@@ -9,8 +9,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from tasklog.models import Task
-from tasklog.store import SCHEMA_VERSION
+from donelog.models import Task
+from donelog.store import SCHEMA_VERSION
 
 
 class ExportFormat(StrEnum):

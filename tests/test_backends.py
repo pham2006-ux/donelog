@@ -5,15 +5,15 @@ from typing import Any
 
 import pytest
 
-from tasklog.ask import ANSWER_SCHEMA, AskError
-from tasklog.backends import (
+from donelog.ask import ANSWER_SCHEMA, AskError
+from donelog.backends import (
     API_KEY_ENV,
     DEFAULT_API_MODEL,
     AnthropicApiBackend,
     ClaudeCodeBackend,
     make_backend,
 )
-from tasklog.config import Backend, Config
+from donelog.config import Backend, Config
 
 ANSWER = {"verdict": "done", "task_ids": ["T-0001"], "explanation": "ok"}
 
@@ -60,8 +60,8 @@ def test_claude_code_removes_api_key_from_child_environment(
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "token-should-not-be-used")
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.setenv("CLAUDE_CODE_USE_BEDROCK", "1")
-    monkeypatch.setenv(API_KEY_ENV, "sk-tasklog-only")
-    monkeypatch.setenv("TASKLOG_TEST_KEEP", "yes")
+    monkeypatch.setenv(API_KEY_ENV, "sk-donelog-only")
+    monkeypatch.setenv("DONELOG_TEST_KEEP", "yes")
     runner = FakeRunner(claude_output(structured_output=ANSWER))
 
     ClaudeCodeBackend(executable="claude", runner=runner).complete("s", "p", ANSWER_SCHEMA)
@@ -72,7 +72,7 @@ def test_claude_code_removes_api_key_from_child_environment(
     assert "CLAUDECODE" not in env
     assert "CLAUDE_CODE_USE_BEDROCK" not in env
     assert API_KEY_ENV not in env
-    assert env["TASKLOG_TEST_KEEP"] == "yes"
+    assert env["DONELOG_TEST_KEEP"] == "yes"
 
 
 def test_claude_code_passes_model_when_configured() -> None:
@@ -95,7 +95,7 @@ def test_claude_code_reads_json_from_result_when_no_structured_output() -> None:
 
 
 def test_claude_code_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("tasklog.backends.find_executable", lambda name: None)
+    monkeypatch.setattr("donelog.backends.find_executable", lambda name: None)
 
     with pytest.raises(AskError, match="not found"):
         ClaudeCodeBackend(runner=FakeRunner()).complete("s", "p", {})
@@ -162,7 +162,7 @@ def text_response(text: str, stop_reason: str = "end_turn") -> Any:
     )
 
 
-def test_api_requires_tasklog_specific_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_api_requires_donelog_specific_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(API_KEY_ENV, raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-general-key")
 
@@ -171,14 +171,14 @@ def test_api_requires_tasklog_specific_key(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_api_sends_schema_and_returns_parsed_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(API_KEY_ENV, "sk-tasklog")
+    monkeypatch.setenv(API_KEY_ENV, "sk-donelog")
     seen: dict[str, Any] = {}
     factory = fake_client_factory(text_response(json.dumps(ANSWER)), seen)
 
     result = AnthropicApiBackend(client_factory=factory).complete("sys", "prompt", ANSWER_SCHEMA)
 
     assert result == ANSWER
-    assert seen["api_key"] == "sk-tasklog"
+    assert seen["api_key"] == "sk-donelog"
     kwargs = seen["messages"].kwargs
     assert kwargs["model"] == DEFAULT_API_MODEL
     assert kwargs["system"] == "sys"
@@ -187,7 +187,7 @@ def test_api_sends_schema_and_returns_parsed_json(monkeypatch: pytest.MonkeyPatc
 
 
 def test_api_uses_configured_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(API_KEY_ENV, "sk-tasklog")
+    monkeypatch.setenv(API_KEY_ENV, "sk-donelog")
     seen: dict[str, Any] = {}
     factory = fake_client_factory(text_response(json.dumps(ANSWER)), seen)
 
@@ -197,7 +197,7 @@ def test_api_uses_configured_model(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_api_refusal_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(API_KEY_ENV, "sk-tasklog")
+    monkeypatch.setenv(API_KEY_ENV, "sk-donelog")
     factory = fake_client_factory(text_response("", stop_reason="refusal"), {})
 
     with pytest.raises(AskError, match="declined"):
