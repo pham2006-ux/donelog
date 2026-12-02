@@ -117,6 +117,22 @@ def test_done_json_reports_whether_it_was_already_done(initialized: Path, cli: I
     assert second["already_done"] is True
 
 
+def test_status_json_reports_whether_it_changed(initialized: Path, cli: InvokeCli) -> None:
+    cli("add", "Fix bug", "--status", "done")
+
+    first = ok_data(cli("status", "1", "todo", "--json"))
+    second = ok_data(cli("status", "1", "todo", "--json"))
+
+    assert first["changed"] is True
+    assert first["task"]["status"] == "todo"
+    assert first["task"]["completed_at"] is None
+    assert second["changed"] is False
+
+
+def test_status_json_error_for_unknown_task(initialized: Path, cli: InvokeCli) -> None:
+    assert error_code(cli("status", "T-0042", "done", "--json")) == "not_found"
+
+
 def test_export_json_writes_the_file_and_reports_it(initialized: Path, cli: InvokeCli) -> None:
     cli("add", "Fix bug")
     target = initialized / "out" / "log.md"

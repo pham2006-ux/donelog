@@ -207,6 +207,36 @@ def test_done_twice_says_already_done(initialized: Path, cli: InvokeCli) -> None
     assert "already done" in result.output
 
 
+def test_status_moves_a_done_task_back(initialized: Path, cli: InvokeCli) -> None:
+    cli("add", "Fix bug", "--status", "done")
+
+    result = cli("status", "T-0001", "in_progress")
+
+    assert result.exit_code == 0
+    assert "in_progress" in result.output
+    detail = cli("show", "1").output
+    assert "in_progress" in detail
+    assert "Completed:  -" in detail
+
+
+def test_status_to_the_same_status_changes_nothing(initialized: Path, cli: InvokeCli) -> None:
+    cli("add", "Fix bug")
+
+    result = cli("status", "1", "todo")
+
+    assert result.exit_code == 0
+    assert "already todo" in result.output
+
+
+def test_status_rejects_an_unknown_status(initialized: Path, cli: InvokeCli) -> None:
+    cli("add", "Fix bug")
+
+    result = cli("status", "1", "finished")
+
+    assert result.exit_code != 0
+    assert "todo" in cli("show", "1").output
+
+
 # --- export ---------------------------------------------------------------
 
 
@@ -228,9 +258,11 @@ def test_export_json_to_file(initialized: Path, cli: InvokeCli) -> None:
 
     assert result.exit_code == 0
     data = json.loads(output.read_text(encoding="utf-8"))
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == 2
     assert data["tasks"][0]["title"] == "認証を追加"
     assert data["tasks"][0]["tags"] == ["auth"]
+    assert data["tasks"][0]["verified_at"] is None
+    assert data["tasks"][0]["check_note"] == ""
 
 
 def test_show_huge_id_fails_cleanly(initialized: Path, cli: InvokeCli) -> None:

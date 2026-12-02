@@ -69,5 +69,16 @@
   "e.g. login": "例: ログイン",
   "uv was not found. donelog is installed with uv, a tool that installs Python programs.": "uv が見つかりません。donelog は、Python のプログラムを入れる道具「uv」でインストールします。",
   "{0} is already done.": "{0} はもう完了しています。",
-  "{0} task(s) found. Pick one to see the details.": "{0} 件見つかりました。選ぶと詳細が出ます。"
+  "{0} task(s) found. Pick one to see the details.": "{0} 件見つかりました。選ぶと詳細が出ます。",
+  "Change Status": "状態を変える",
+  "Current": "今の状態",
+  "There are no tasks.": "タスクがありません。",
+  "Pick the task whose status you want to change": "状態を変えるタスクを選んでください",
+  "New status of {0}": "{0} の新しい状態を選んでください",
+  "Changed {0} to “{1}”: {2}": "{0} を「{1}」にしました: {2}",
+  "{0} is already “{1}”.": "{0} はもう「{1}」です。",
+  "AI check": "AIの確認",
+  "Verified": "確認済み",
+  "Not checked yet": "まだ確認していません",
+  "Check note": "確認メモ"
 }

@@ -12,6 +12,7 @@
   "command.ask": "Ask AI",
   "command.addTask": "Add Task",
   "command.markDone": "Mark as Done",
+  "command.changeStatus": "Change Status...",
   "command.showTask": "Show Task",
   "command.exportMarkdown": "Export as Markdown",
   "command.initialize": "Start donelog in This Folder",

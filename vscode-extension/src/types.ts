@@ -17,6 +17,11 @@ export interface Task {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly completedAt: string | null;
+  /** When an AI checked that the done task is really finished (null: not checked). */
+  readonly verifiedAt: string | null;
+  readonly checkedAt: string | null;
+  /** What the AI found in its latest check. Kept when the task goes back to in progress. */
+  readonly checkNote: string;
 }
 
 export interface TaskList {
@@ -34,6 +39,12 @@ export interface Answer {
 export interface DoneResult {
   readonly task: Task;
   readonly alreadyDone: boolean;
+}
+
+export interface StatusResult {
+  readonly task: Task;
+  /** False when the task already had that status. */
+  readonly changed: boolean;
 }
 
 export interface ExportResult {
@@ -142,6 +153,10 @@ export function parseTask(value: unknown): Task {
     createdAt: string(data, "created_at"),
     updatedAt: string(data, "updated_at"),
     completedAt: optionalString(data, "completed_at"),
+    // Older donelog versions do not send these, so they may be missing.
+    verifiedAt: optionalString(data, "verified_at"),
+    checkedAt: optionalString(data, "checked_at"),
+    checkNote: optionalString(data, "check_note") ?? "",
   };
 }
 
@@ -166,6 +181,11 @@ export function parseAnswer(value: unknown): Answer {
 export function parseDoneResult(value: unknown): DoneResult {
   const data = object(value, "result");
   return { task: parseTask(data["task"]), alreadyDone: boolean(data, "already_done") };
+}
+
+export function parseStatusResult(value: unknown): StatusResult {
+  const data = object(value, "result");
+  return { task: parseTask(data["task"]), changed: boolean(data, "changed") };
 }
 
 export function parseExportResult(value: unknown): ExportResult {

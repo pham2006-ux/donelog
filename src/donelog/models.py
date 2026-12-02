@@ -33,10 +33,21 @@ class Task:
     created_at: str
     updated_at: str
     completed_at: str | None
+    # Set when an AI checked that the done task is really finished. Cleared when
+    # the status changes, so a task that is done again must be checked again.
+    verified_at: str | None = None
+    # The latest check: when it happened and what the AI found (kept after the
+    # status changes, so it explains why a task went back to in progress).
+    checked_at: str | None = None
+    check_note: str = ""
 
     @property
     def display_id(self) -> str:
         return format_task_id(self.id)
+
+    @property
+    def verified(self) -> bool:
+        return self.verified_at is not None
 
 
 def format_task_id(task_id: int) -> str:

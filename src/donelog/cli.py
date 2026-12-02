@@ -317,6 +317,27 @@ def done(task_id: TaskIdArgument, as_json: JsonOption = False) -> None:
         out.say(f"Marked {task.display_id} as done: {task.title}")
 
 
+@app.command("status")
+def status_command(
+    task_id: TaskIdArgument,
+    new_status: Annotated[Status, typer.Argument(metavar="STATUS", help="New status.")],
+    as_json: JsonOption = False,
+) -> None:
+    """Change the status of a task (todo, in_progress or done)."""
+    out = Output(as_json)
+    parsed = _parse_id(out, task_id)
+    with _open_store(out) as store:
+        task = store.get(parsed)
+        changed = task.status is not new_status
+        if changed:
+            task = store.update(parsed, status=new_status)
+    out.result({"task": task_to_dict(task), "changed": changed})
+    if changed:
+        out.say(f"Changed {task.display_id} to {task.status.value}: {task.title}")
+    else:
+        out.say(f"{task.display_id} is already {task.status.value}.")
+
+
 @app.command()
 def export(
     export_format: Annotated[

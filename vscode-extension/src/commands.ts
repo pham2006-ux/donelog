@@ -13,7 +13,15 @@ import { openTasks, splitKeywords } from "./grouping";
 import { describeError, statusLabels, t } from "./labels";
 import type { DetailPanel } from "./panel";
 import type { TaskNode } from "./taskTree";
-import { STATUSES, type DoneResult, type ExportResult, type InitResult, type Status, type Task } from "./types";
+import {
+  STATUSES,
+  type DoneResult,
+  type ExportResult,
+  type InitResult,
+  type Status,
+  type StatusResult,
+  type Task,
+} from "./types";
 
 export const TITLE_MAX_LENGTH = 60;
 const UV_INSTALL_GUIDE = "https://docs.astral.sh/uv/getting-started/installation/";
@@ -160,12 +168,18 @@ async function ask(controller: Controller, panel: DetailPanel, arg: unknown): Pr
   });
 }
 
-async function pickStatus(): Promise<Status | undefined> {
+interface StatusPickItem extends vscode.QuickPickItem {
+  readonly status: Status;
+}
+
+async function pickStatus(title: string, placeHolder: string, current?: Status): Promise<Status | undefined> {
   const labels = statusLabels();
-  const picked = await vscode.window.showQuickPick(
-    STATUSES.map((status) => ({ label: `$(${STATUS_ICON_NAMES[status]}) ${labels[status]}`, status })),
-    { title: t("Add Task"), placeHolder: t("Status of the new task") },
-  );
+  const items: StatusPickItem[] = STATUSES.map((status) => ({
+    label: `$(${STATUS_ICON_NAMES[status]}) ${labels[status]}`,
+    status,
+    ...(status === current ? { description: t("Current") } : {}),
+  }));
+  const picked = await vscode.window.showQuickPick(items, { title, placeHolder });
   return picked?.status;
 }
 
@@ -181,7 +195,8 @@ async function addTask(controller: Controller, titleArg: unknown, statusArg: unk
   if (title === undefined || validateTitle(title) !== undefined) {
     return undefined;
   }
-  const status = STATUSES.find((item) => item === statusArg) ?? (await pickStatus());
+  const status =
+    STATUSES.find((item) => item === statusArg) ?? (await pickStatus(t("Add Task"), t("Status of the new task")));
   if (status === undefined) {
     return undefined;
   }
@@ -216,6 +231,47 @@ async function markDone(controller: Controller, arg: unknown): Promise<DoneResul
     const message = result.alreadyDone
       ? t("{0} is already done.", result.task.displayId)
       : t("Marked {0} as done: {1}", result.task.displayId, result.task.title);
+    void vscode.window.showInformationMessage(message);
+    return result;
+  });
+}
+
+async function changeStatus(
+  controller: Controller,
+  arg: unknown,
+  statusArg: unknown,
+): Promise<StatusResult | undefined> {
+  let id = taskIdFrom(arg);
+  if (id === undefined) {
+    if (controller.tasks.length === 0) {
+      void vscode.window.showInformationMessage(t("There are no tasks."));
+      return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(taskPickItems(controller.tasks), {
+      title: t("Change Status"),
+      placeHolder: t("Pick the task whose status you want to change"),
+      matchOnDetail: true,
+    });
+    id = picked?.task.id;
+  }
+  if (id === undefined) {
+    return undefined;
+  }
+  const taskId = id;
+  const current = controller.findTask(taskId);
+  const name = current === undefined ? `#${taskId}` : `${current.displayId}  ${current.title}`;
+  const status =
+    STATUSES.find((item) => item === statusArg) ??
+    (await pickStatus(t("Change Status"), t("New status of {0}", name), current?.status));
+  if (status === undefined) {
+    return undefined;
+  }
+  return guarded(async () => {
+    const result = await controller.setStatus(taskId, status);
+    const label = statusLabels()[result.task.status];
+    const message = result.changed
+      ? t("Changed {0} to “{1}”: {2}", result.task.displayId, label, result.task.title)
+      : t("{0} is already “{1}”.", result.task.displayId, label);
     void vscode.window.showInformationMessage(message);
     return result;
   });
@@ -370,6 +426,7 @@ export function registerCommands(context: vscode.ExtensionContext, controller: C
     "donelog.ask": (arg) => ask(controller, panel, arg),
     "donelog.addTask": (title, status) => addTask(controller, title, status),
     "donelog.markDone": (arg) => markDone(controller, arg),
+    "donelog.changeStatus": (arg, status) => changeStatus(controller, arg, status),
     "donelog.exportMarkdown": (arg) => exportMarkdown(controller, arg),
     "donelog.initialize": (arg) => initialize(controller, testMode ? arg : undefined),
     "donelog.installCli": () => installCli(controller),

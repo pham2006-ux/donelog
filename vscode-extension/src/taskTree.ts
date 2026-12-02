@@ -31,10 +31,22 @@ function tooltip(task: Task): vscode.MarkdownString {
   const text = new vscode.MarkdownString();
   text.appendText(`${task.displayId} ${task.title}\n\n`);
   text.appendText(`${labels.status[task.status]} · ${formatLocalTime(task.updatedAt)}\n\n`);
+  if (task.verifiedAt) {
+    text.appendText(`${labels.verified} · ${formatLocalTime(task.verifiedAt)}\n\n`);
+  }
   if (task.summary.trim()) {
-    text.appendText(`${task.summary}\n`);
+    text.appendText(`${task.summary}\n\n`);
+  }
+  if (task.checkNote.trim()) {
+    text.appendText(`${labels.checkNote}: ${task.checkNote}\n`);
   }
   return text;
+}
+
+/** The grey text after the title: "Verified · time" once an AI has checked the task. */
+export function taskDescription(task: Task, verifiedLabel: string): string {
+  const time = formatLocalTime(task.updatedAt);
+  return task.verifiedAt ? `${verifiedLabel} · ${time}` : time;
 }
 
 export class TaskTreeProvider implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
@@ -76,7 +88,7 @@ export class TaskTreeProvider implements vscode.TreeDataProvider<TreeNode>, vsco
     const { task } = node;
     const item = new vscode.TreeItem(`${task.displayId}  ${task.title}`);
     item.id = `task:${task.id}`;
-    item.description = formatLocalTime(task.updatedAt);
+    item.description = taskDescription(task, taskLabels().verified);
     item.tooltip = tooltip(task);
     item.iconPath = STATUS_ICONS[task.status];
     item.contextValue = `task.${task.status}`;

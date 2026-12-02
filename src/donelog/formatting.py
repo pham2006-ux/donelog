@@ -58,10 +58,13 @@ def format_task_detail(task: Task) -> str:
         f"Created:    {format_local_time(task.created_at)}",
         f"Updated:    {format_local_time(task.updated_at)}",
         f"Completed:  {format_local_time(task.completed_at)}",
+        f"Verified:   {format_local_time(task.verified_at)}",
         f"Files:      {', '.join(task.files) if task.files else '-'}",
         f"Tags:       {', '.join(task.tags) if task.tags else '-'}",
         "",
         "Summary:",
         task.summary if task.summary else "-",
     ]
+    if task.check_note and task.checked_at:
+        lines += ["", f"Check note ({format_local_time(task.checked_at)}):", task.check_note]
     return "\n".join(lines)

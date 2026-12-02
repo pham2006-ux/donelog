@@ -11,7 +11,7 @@ import { DonelogCli, DonelogError, type Exec, nodeExec } from "./cli";
 import { type Resolution, type SearchEnvironment, resolveDonelog } from "./executable";
 import { describeError, invalidSettingMessage } from "./labels";
 import type { TaskTreeProvider, TreeNode } from "./taskTree";
-import type { Answer, DoneResult, ExportResult, InitResult, Status, Task } from "./types";
+import type { Answer, DoneResult, ExportResult, InitResult, Status, StatusResult, Task } from "./types";
 
 export type ViewState = "noFolder" | "cliMissing" | "notInitialized" | "empty" | "ready" | "error";
 
@@ -229,6 +229,12 @@ export class Controller implements vscode.Disposable {
 
   async markDone(id: number): Promise<DoneResult> {
     const result = await this.cli().done(id);
+    await this.refresh();
+    return result;
+  }
+
+  async setStatus(id: number, status: Status): Promise<StatusResult> {
+    const result = await this.cli().setStatus(id, status);
     await this.refresh();
     return result;
   }

@@ -10,7 +10,10 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from donelog.models import Task
-from donelog.store import SCHEMA_VERSION
+
+# Version of the JSON export format. Raise it when the exported fields change.
+# Version 2 added verified_at, checked_at and check_note.
+EXPORT_SCHEMA_VERSION = 2
 
 
 class ExportFormat(StrEnum):
@@ -32,12 +35,15 @@ def task_to_dict(task: Task) -> dict[str, object]:
         "created_at": task.created_at,
         "updated_at": task.updated_at,
         "completed_at": task.completed_at,
+        "verified_at": task.verified_at,
+        "checked_at": task.checked_at,
+        "check_note": task.check_note,
     }
 
 
 def to_json(tasks: Sequence[Task]) -> str:
     document = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": EXPORT_SCHEMA_VERSION,
         "tasks": [task_to_dict(task) for task in tasks],
     }
     return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
@@ -59,12 +65,16 @@ def _markdown_section(task: Task) -> str:
     ]
     if task.completed_at:
         lines.append(f"- Completed: {_format_utc(task.completed_at)}")
+    if task.verified_at:
+        lines.append(f"- Verified: {_format_utc(task.verified_at)}")
     if task.files:
         lines.append("- Files: " + ", ".join(f"`{path}`" for path in task.files))
     if task.tags:
         lines.append("- Tags: " + ", ".join(task.tags))
     if task.summary:
         lines.extend(["", task.summary])
+    if task.check_note and task.checked_at:
+        lines.extend(["", f"Check note ({_format_utc(task.checked_at)}): {task.check_note}"])
     return "\n".join(lines)
 
 

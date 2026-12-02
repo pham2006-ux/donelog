@@ -13,6 +13,10 @@ export interface TaskLabels {
   readonly noSummary: string;
   readonly files: string;
   readonly tags: string;
+  readonly aiCheck: string;
+  readonly verified: string;
+  readonly notChecked: string;
+  readonly checkNote: string;
 }
 
 export interface AnswerLabels {
@@ -113,6 +117,10 @@ export function renderTaskPage(task: Task, labels: TaskLabels): string {
       `<tr><th>${escapeHtml(labels.completed)}</th><td>${escapeHtml(formatLocalTime(task.completedAt))}</td></tr>`,
     );
   }
+  if (task.status === "done") {
+    const check = task.verifiedAt ? `${labels.verified} (${formatLocalTime(task.verifiedAt)})` : labels.notChecked;
+    rows.push(`<tr><th>${escapeHtml(labels.aiCheck)}</th><td>${escapeHtml(check)}</td></tr>`);
+  }
   const summary = task.summary.trim()
     ? `<p class="summary">${escapeHtml(task.summary)}</p>`
     : `<p class="muted">${escapeHtml(labels.noSummary)}</p>`;
@@ -123,6 +131,13 @@ export function renderTaskPage(task: Task, labels: TaskLabels): string {
     `<h2>${escapeHtml(labels.summary)}</h2>`,
     summary,
   ];
+  if (task.checkNote.trim() && task.checkedAt) {
+    sections.push(
+      `<h2>${escapeHtml(labels.checkNote)}</h2>`,
+      `<p class="summary">${escapeHtml(task.checkNote)}</p>`,
+      `<p class="muted">${escapeHtml(formatLocalTime(task.checkedAt))}</p>`,
+    );
+  }
   if (task.files.length > 0) {
     sections.push(`<h2>${escapeHtml(labels.files)}</h2>`, codeList(task.files));
   }

@@ -12,6 +12,7 @@
   "command.ask": "AIに聞く",
   "command.addTask": "タスクを追加",
   "command.markDone": "完了にする",
+  "command.changeStatus": "状態を変える…",
   "command.showTask": "タスクを表示",
   "command.exportMarkdown": "Markdown に書き出す",
   "command.initialize": "このフォルダで donelog を始める",

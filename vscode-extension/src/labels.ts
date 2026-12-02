@@ -35,6 +35,10 @@ export function taskLabels(): TaskLabels {
     noSummary: t("No summary."),
     files: t("Files"),
     tags: t("Tags"),
+    aiCheck: t("AI check"),
+    verified: t("Verified"),
+    notChecked: t("Not checked yet"),
+    checkNote: t("Check note"),
   };
 }
 

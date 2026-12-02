@@ -11,7 +11,16 @@ from donelog.mcp_server import create_server
 from donelog.project import create_donelog_dir, db_path_for
 from donelog.store import TaskStore
 
-EXPECTED_TOOLS = {"add_task", "update_task", "search_tasks", "list_tasks", "get_task"}
+EXPECTED_TOOLS = {
+    "add_task",
+    "update_task",
+    "search_tasks",
+    "list_tasks",
+    "get_task",
+    "add_todo_tasks",
+    "list_unverified_tasks",
+    "verify_task",
+}
 
 
 @pytest.fixture
@@ -44,7 +53,7 @@ def list_tool_names(project_dir: Path) -> set[str]:
     return asyncio.run(run())
 
 
-def test_server_offers_the_five_tools(project: Path) -> None:
+def test_server_offers_its_tools(project: Path) -> None:
     assert list_tool_names(project) == EXPECTED_TOOLS
 
 

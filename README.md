@@ -38,6 +38,7 @@ donelog add "Write the README"    # add a task by hand
 donelog list                      # newest first
 donelog search 認証               # keyword search
 donelog done T-0001               # mark as done
+donelog status T-0001 todo        # change the status (todo, in_progress, done)
 ```
 
 ## Connect to Claude Code
@@ -149,6 +150,7 @@ donelog never creates or reads `.env` files.
 | `donelog search WORDS [--status S]` | Search the title, summary, files and tags. Every word must match |
 | `donelog show ID` | Show one task |
 | `donelog done ID` | Mark a task as done |
+| `donelog status ID STATUS` | Change the status to `todo`, `in_progress` or `done` (also back from done) |
 | `donelog ask "question" [--backend B]` | AI search: answer from the task log |
 | `donelog export [--format md\|json] [-o FILE]` | Export all tasks |
 | `donelog mcp` | Start the MCP server (Claude Code runs this) |
@@ -170,11 +172,19 @@ Error codes: `not_initialized`, `not_found`, `invalid`, `config`, `ask_failed`, 
 
 | Tool | What it does |
 | --- | --- |
-| `add_task` | Add a task (title, summary, status, files, tags) |
+| `add_task` | Add a task (title, summary, status, files, tags). If a todo or in-progress task has the same title, that task is moved on instead (never back), keeping its summary |
 | `update_task` | Change the status and/or summary |
 | `search_tasks` | Search by keywords and status |
 | `list_tasks` | List tasks, newest first |
 | `get_task` | Get one task |
+| `add_todo_tasks` | Add several todo tasks at once, for example from a requirements document. Titles that already exist are skipped |
+| `list_unverified_tasks` | List done tasks that no AI has checked yet |
+| `verify_task` | Record whether a done task is really finished. If it is not, the task goes back to in progress with a note |
+
+### Planning and checking
+
+- **From a requirements document to tasks.** Give Claude Code your requirements document and ask for tasks. It shows the list first, and after you agree, it registers every item as a todo task.
+- **Checking done tasks.** Before its first change in a session, Claude Code checks the done tasks that nobody has checked yet. A task that is really finished is marked *verified*. A task that is not finished goes back to *in progress* with a note, and Claude Code asks you before it fixes anything.
 
 ## Data and privacy
 

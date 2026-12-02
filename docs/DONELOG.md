@@ -1,6 +1,6 @@
 # Task log
 
-16 tasks
+19 tasks
 
 ## T-0001 MCPサーバーと5つの道具を作った
 
@@ -240,3 +240,46 @@
 - donelog ask は空の一時フォルダで claude を --setting-sources user 付きで動かすようにした
 - 確認なしの初期化はテストのときだけにした。読み込みエラーを必ず画面に出すようにした
 - PyPI の donelog の名前はまだ未登録。拡張を公開する前に登録が必要
+
+## T-0017 タスクの状態を手で変える機能(CLI と VS Code 拡張)
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 13:32 UTC
+- Updated: 2026-12-02 13:40 UTC
+- Completed: 2026-12-02 13:40 UTC
+- Tags: status, cli, vscode-extension
+
+- CLI に `donelog status <ID> <todo|in_progress|done>` を追加(`--json` は task と changed を返す)
+- VS Code 拡張に「状態を変える…」コマンドを追加。タスク横の矢印ボタン・右クリック・コマンドパレットから3つの状態を選べる
+- 完了から戻すと完了日時が消えることを、Python のテスト(218件)と本物の VS Code のテスト(45件)で確認
+- README・CHANGELOG・要件定義書(4.5 と新しい12章)を更新し、.vsix を作り直して VS Code に入れ直した
+
+## T-0018 要件定義書から未着手タスクをまとめて登録する(S-02)
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 14:17 UTC
+- Updated: 2026-12-02 14:39 UTC
+- Completed: 2026-12-02 14:39 UTC
+- Tags: mcp, todo, requirements
+
+- MCP に add_todo_tasks を追加。未着手のタスクをまとめて登録し、記録にあるタイトルや同じ一覧の重複は飛ばす
+- add_task は、同じタイトルの未着手・作業中タスクがあれば先へ進める(前には戻さない。元の要約は残す。reused を返す)
+- AI への指示(MCP と CLAUDE.md)を「確かめる→始める→終える」の順に書き直した
+- 本物の Claude Code に練習用の要件定義書を渡し、登録済みを飛ばして残りが未着手で登録されることを確認
+
+## T-0019 完了タスクをAIが確かめる仕組み(S-03)
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 14:18 UTC
+- Updated: 2026-12-02 14:39 UTC
+- Completed: 2026-12-02 14:39 UTC
+- Tags: mcp, verify, schema, vscode-extension
+
+- DB をスキーマ2に上げた(verified_at・checked_at・check_note)。古い DB は開いたときに自動で1つのトランザクションで更新
+- MCP に list_unverified_tasks と verify_task を追加。終わっていなければメモ付きで作業中に戻す
+- 状態・要約・変更ファイルが変わったら確認済みを外す。読んでから書く処理は BEGIN IMMEDIATE でまとめた
+- 拡張のサイドバーに「確認済み」、詳細画面に「AIの確認」と確認メモを出す
+- わざとバグを入れた練習用フォルダで、本物の Claude Code が作業前に確かめ、日本語のメモで作業中に戻して許可を求めることを確認

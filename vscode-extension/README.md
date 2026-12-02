@@ -13,6 +13,8 @@ donelog records each piece of work an AI agent does as a **task** (through MCP).
 - **Search** by keywords in titles, summaries, file paths and tags.
 - **Ask AI** in plain words, such as "Is the login feature done?". The answer cites real task IDs.
 - **Add tasks** by hand and **mark them as done** (the check button on a task).
+- **Change the status** to *Not started*, *In progress* or *Done*, also back from *Done* (the arrow button on a task).
+- **Verified**: done tasks that an AI has checked are marked *Verified*. The detail panel shows the AI's check note.
 - **Export** all tasks to a Markdown file.
 - **One-click setup**: *Start donelog in This Folder* creates `.donelog/` and connects Claude Code.
 
@@ -42,6 +44,7 @@ donelog records each piece of work an AI agent does as a **task** (through MCP).
 | donelog: Search Tasks | Search by keywords |
 | donelog: Add Task | Add a task by hand |
 | donelog: Mark as Done | Mark a task as done |
+| donelog: Change Status... | Change a task to Not started, In progress or Done (also back from Done) |
 | donelog: Export as Markdown | Write all tasks to a Markdown file |
 | donelog: Start donelog in This Folder | Set up donelog and connect Claude Code |
 | donelog: Reload | Read the task log again |
@@ -78,6 +81,8 @@ donelog は、AIエージェントがした作業を MCP を通して「タス�
 - タイトル・要約・ファイル名・タグをキーワードで検索する
 - 「ログイン機能って終わった？」のように、普通の言葉でAIに質問する（実在するタスクIDを根拠に答える）
 - 手でタスクを追加する・完了にする（タスクの横のチェックボタン）
+- タスクの状態を、未着手・作業中・完了から選んで変える（タスクの横の矢印ボタン。完了から戻すこともできる）
+- AIが本当に終わっていると確かめた完了タスクに「確認済み」と出す。詳細画面には、AIの確認メモも出る
 - 全タスクを Markdown ファイルに書き出す
 - 「このフォルダで donelog を始める」ボタン1つで、`.donelog/` を作り Claude Code とつなぐ
 

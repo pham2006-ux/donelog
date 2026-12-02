@@ -7,6 +7,7 @@ import { taskIdFrom, validateTitle } from "../commands";
 import { type SearchEnvironment, findCommand, isInside, resolveDonelog } from "../executable";
 import { groupByStatus, openTasks, splitKeywords } from "../grouping";
 import { escapeHtml, formatLocalTime, renderAnswerPage, renderTaskPage, showTaskLink } from "../html";
+import { taskDescription } from "../taskTree";
 import { OutputShapeError, type Task, parseTask, parseTaskList } from "../types";
 
 function rawTask(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -41,6 +42,10 @@ const TASK_LABELS = {
   noSummary: "No summary.",
   files: "Files",
   tags: "Tags",
+  aiCheck: "AI check",
+  verified: "Verified",
+  notChecked: "Not checked yet",
+  checkNote: "Check note",
 } as const;
 
 const ANSWER_LABELS = {
@@ -65,6 +70,21 @@ suite("parsing the CLI's JSON", () => {
     const parsed = task({ agent: null, completed_at: null });
     assert.equal(parsed.agent, null);
     assert.equal(parsed.completedAt, null);
+  });
+
+  test("reads the AI check, and works with an older CLI that has none", () => {
+    const checked = task({
+      verified_at: "2026-12-03T00:00:00+00:00",
+      checked_at: "2026-12-03T00:00:00+00:00",
+      check_note: "Tests pass.",
+    });
+    assert.equal(checked.verifiedAt, "2026-12-03T00:00:00+00:00");
+    assert.equal(checked.checkNote, "Tests pass.");
+
+    const older = task();
+    assert.equal(older.verifiedAt, null);
+    assert.equal(older.checkedAt, null);
+    assert.equal(older.checkNote, "");
   });
 
   test("rejects unknown statuses and wrong types", () => {
@@ -115,6 +135,23 @@ suite("running the CLI", () => {
     await cli.add("--help me", "todo");
 
     assert.deepEqual(fake.calls[0]?.args, ["add", "--status", "todo", "--json", "--", "--help me"]);
+  });
+
+  test("changes a status with the ID and status after --", async () => {
+    const fake = new FakeExec(okOutput({ task: rawTask({ status: "in_progress" }), changed: true }));
+
+    const result = await new DonelogCli("/bin/donelog", "/p", fake.exec).setStatus(7, "in_progress");
+
+    assert.deepEqual(fake.calls[0]?.args, ["status", "--json", "--", "7", "in_progress"]);
+    assert.equal(result.changed, true);
+    assert.equal(result.task.status, "in_progress");
+  });
+
+  test("rejects a status result without the changed flag", async () => {
+    const fake = new FakeExec(okOutput({ task: rawTask() }));
+    await assert.rejects(new DonelogCli("/bin/donelog", "/p", fake.exec).setStatus(1, "done"), {
+      code: "bad_output",
+    });
   });
 
   test("gives the AI more time", async () => {
@@ -311,6 +348,43 @@ suite("detail panel HTML", () => {
     assert.ok(html.includes("- added auth"));
     assert.ok(html.includes("src/auth.py"));
     assert.ok(html.includes("claude-code"));
+  });
+
+  test("says whether the AI has checked a done task", () => {
+    const unchecked = renderTaskPage(task(), TASK_LABELS);
+    assert.ok(unchecked.includes("AI check"));
+    assert.ok(unchecked.includes("Not checked yet"));
+
+    const checked = renderTaskPage(
+      task({ verified_at: "2026-12-03T00:00:00+00:00", checked_at: "2026-12-03T00:00:00+00:00", check_note: "ok" }),
+      TASK_LABELS,
+    );
+    assert.ok(checked.includes("Verified"));
+    assert.ok(!checked.includes("Not checked yet"));
+  });
+
+  test("the sidebar says Verified only after an AI check", () => {
+    const time = formatLocalTime("2026-12-02T01:02:03+00:00");
+    assert.equal(taskDescription(task(), "Verified"), time);
+    assert.equal(
+      taskDescription(task({ verified_at: "2026-12-03T00:00:00+00:00" }), "Verified"),
+      `Verified · ${time}`,
+    );
+  });
+
+  test("shows the note of a failed check on a task that went back", () => {
+    const html = renderTaskPage(
+      task({
+        status: "in_progress",
+        completed_at: null,
+        checked_at: "2026-12-03T00:00:00+00:00",
+        check_note: "<b>500</b> after login",
+      }),
+      TASK_LABELS,
+    );
+    assert.ok(html.includes("Check note"));
+    assert.ok(html.includes("&lt;b&gt;500&lt;/b&gt; after login"));
+    assert.ok(!html.includes("AI check")); // the row is only for done tasks
   });
 
   test("links evidence tasks with the showTask command only", () => {

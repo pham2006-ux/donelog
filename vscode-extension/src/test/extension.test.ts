@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 
 import type { DonelogApi } from "../extension";
 import type { GroupNode, TaskNode } from "../taskTree";
-import type { DoneResult, ExportResult, InitResult, Task } from "../types";
+import type { DoneResult, ExportResult, InitResult, StatusResult, Task } from "../types";
 
 const cli = process.env["DONELOG_TEST_CLI"] ?? "";
 
@@ -90,6 +90,27 @@ suite("donelog extension with the real CLI", () => {
     const result = await vscode.commands.executeCommand<DoneResult | undefined>("donelog.markDone", added.id);
     assert.equal(result?.alreadyDone, false);
     assert.equal(api.controller.findTask(added.id)?.status, "done");
+  });
+
+  test("changes a status by hand, also back from done", async () => {
+    const added = await vscode.commands.executeCommand<Task | undefined>("donelog.addTask", "Status by hand", "done");
+    assert.ok(added);
+
+    const back = await vscode.commands.executeCommand<StatusResult | undefined>(
+      "donelog.changeStatus",
+      added.id,
+      "in_progress",
+    );
+    assert.equal(back?.changed, true);
+    assert.equal(api.controller.findTask(added.id)?.status, "in_progress");
+    assert.equal(api.controller.findTask(added.id)?.completedAt, null);
+
+    const same = await vscode.commands.executeCommand<StatusResult | undefined>(
+      "donelog.changeStatus",
+      added.id,
+      "in_progress",
+    );
+    assert.equal(same?.changed, false);
   });
 
   test("searches by keyword", async () => {

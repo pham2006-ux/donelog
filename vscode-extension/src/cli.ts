@@ -10,12 +10,14 @@ import {
   type InitResult,
   OutputShapeError,
   type Status,
+  type StatusResult,
   type Task,
   type TaskList,
   parseAnswer,
   parseDoneResult,
   parseExportResult,
   parseInitResult,
+  parseStatusResult,
   parseTask,
   parseTaskList,
 } from "./types";
@@ -167,6 +169,10 @@ export class DonelogCli {
 
   done(id: number): Promise<DoneResult> {
     return this.run(["done", "--json", "--", String(id)], parseDoneResult);
+  }
+
+  setStatus(id: number, status: Status): Promise<StatusResult> {
+    return this.run(["status", "--json", "--", String(id), status], parseStatusResult);
   }
 
   ask(question: string, signal?: AbortSignal): Promise<Answer> {
