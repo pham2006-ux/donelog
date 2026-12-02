@@ -1,6 +1,6 @@
 # Task log
 
-19 tasks
+20 tasks
 
 ## T-0001 MCPサーバーと5つの道具を作った
 
@@ -283,3 +283,17 @@
 - 状態・要約・変更ファイルが変わったら確認済みを外す。読んでから書く処理は BEGIN IMMEDIATE でまとめた
 - 拡張のサイドバーに「確認済み」、詳細画面に「AIの確認」と確認メモを出す
 - わざとバグを入れた練習用フォルダで、本物の Claude Code が作業前に確かめ、日本語のメモで作業中に戻して許可を求めることを確認
+
+## T-0020 Python 3.11 で MCP ツールが作れない問題を直した
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 15:43 UTC
+- Updated: 2026-12-02 15:43 UTC
+- Completed: 2026-12-02 15:43 UTC
+- Files: `src/donelog/mcp_server.py`, `pyproject.toml`, `uv.lock`
+- Tags: ci, python311, mcp
+
+- pydantic が Python 3.11 では typing.TypedDict を受け付けず、add_todo_tasks の入力の形が作れなかった(CI の 3.11 だけ失敗)
+- TypedDict を typing_extensions から読むようにし、typing-extensions を依存に足した
+- Python 3.11 と 3.14 の両方でテストが全部通り、CI の6ジョブすべて成功を確認
