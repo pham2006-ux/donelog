@@ -5,6 +5,7 @@ the command is always run inside the project folder.
 """
 
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -70,8 +71,13 @@ def register_command(server_args: Sequence[str]) -> list[str]:
     return ["mcp", "add", "--scope", "local", SERVER_NAME, "--", *server_args]
 
 
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
 def _tail(text: str, limit: int = 300) -> str:
-    text = text.strip()
+    """The end of a program's output, without colors or control characters."""
+    text = _CONTROL.sub("", _ANSI_ESCAPE.sub("", text)).strip()
     return text if len(text) <= limit else "..." + text[-limit:]
 
 

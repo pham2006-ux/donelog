@@ -29,3 +29,11 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# VS Code extension (vscode-extension/)
+node_modules/
+vscode-extension/dist/
+!vscode-extension/.vscode/
+vscode-extension/out/
+vscode-extension/.vscode-test/
+*.vsix

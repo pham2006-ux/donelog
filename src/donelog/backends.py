@@ -13,7 +13,9 @@ Neither backend reads or creates .env files.
 import json
 import os
 import subprocess
+import tempfile
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any
 
 from donelog.ask import AskBackend, AskError
@@ -87,6 +89,10 @@ class ClaudeCodeBackend:
             system,
             "--settings",
             json.dumps({"disableAllHooks": True}, separators=(",", ":")),
+            # Only the user's own settings: a project's .claude/settings.json
+            # could change the API endpoint or environment of this request.
+            "--setting-sources",
+            "user",
         ]
         if self._model:
             command += ["--model", self._model]
@@ -113,12 +119,15 @@ class ClaudeCodeBackend:
         except ValueError as error:
             raise AskError(f"Refusing to run Claude Code: {error}") from error
         try:
-            completed = self._runner(
-                command,
-                input=prompt,
-                timeout=self._timeout,
-                env=self.child_environment(),
-            )
+            # An empty folder, so no project CLAUDE.md or settings are picked up.
+            with tempfile.TemporaryDirectory(prefix="donelog-ask-") as workdir:
+                completed = self._runner(
+                    command,
+                    input=prompt,
+                    timeout=self._timeout,
+                    env=self.child_environment(),
+                    cwd=Path(workdir),
+                )
         except subprocess.TimeoutExpired as error:
             raise AskError(
                 f"Claude Code did not answer within {self._timeout:.0f} seconds."

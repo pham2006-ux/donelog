@@ -9,11 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The project is now called **donelog** (it was "tasklog", a working title). The command, the `.donelog/` folder, the MCP server name and the `DONELOG_ANTHROPIC_API_KEY` variable use the new name.
 - `donelog init` prints the registration command with `--scope local` and the full path of an installed `donelog`, so it does not depend on PATH.
+- `donelog ask` with the `claude-code` backend runs Claude Code in an empty temporary folder with `--setting-sources user`, so a project's `.claude/settings.json` or `CLAUDE.md` cannot change the request.
 
 ### Added
 
 - `--json` for `init`, `add`, `list`, `search`, `show`, `done`, `ask` and `export -o`: one line of JSON with `ok`, `data` or `error` (with an error code).
 - `donelog init --connect-claude`: registers the MCP server with Claude Code (`claude mcp add --scope local`) in the project folder. An existing registration is reported as already connected.
+- VS Code extension in `vscode-extension/` (see its own [CHANGELOG](vscode-extension/CHANGELOG.md)).
 
 ## [0.1.0] - 2026-12-02
 

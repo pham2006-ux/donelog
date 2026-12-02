@@ -1,0 +1,244 @@
+{
+  "name": "donelog",
+  "displayName": "donelog",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "pham2006-ux",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pham2006-ux/tasklog_forEasyDevelop.git",
+    "directory": "vscode-extension"
+  },
+  "bugs": {
+    "url": "https://github.com/pham2006-ux/tasklog_forEasyDevelop/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "mcp",
+    "ai",
+    "task log"
+  ],
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "activationEvents": [
+    "workspaceContains:.donelog"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%untrustedWorkspaces%"
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "donelog",
+          "title": "donelog",
+          "icon": "media/donelog.svg"
+        }
+      ]
+    },
+    "views": {
+      "donelog": [
+        {
+          "id": "donelog.tasks",
+          "name": "%view.tasks%"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "donelog.tasks",
+        "contents": "%welcome.noFolder%",
+        "when": "donelog.state == noFolder"
+      },
+      {
+        "view": "donelog.tasks",
+        "contents": "%welcome.cliMissing%",
+        "when": "donelog.state == cliMissing"
+      },
+      {
+        "view": "donelog.tasks",
+        "contents": "%welcome.notInitialized%",
+        "when": "donelog.state == notInitialized"
+      },
+      {
+        "view": "donelog.tasks",
+        "contents": "%welcome.empty%",
+        "when": "donelog.state == empty"
+      },
+      {
+        "view": "donelog.tasks",
+        "contents": "%welcome.error%",
+        "when": "donelog.state == error"
+      }
+    ],
+    "commands": [
+      {
+        "command": "donelog.refresh",
+        "title": "%command.refresh%",
+        "category": "donelog",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "donelog.search",
+        "title": "%command.search%",
+        "category": "donelog",
+        "icon": "$(search)"
+      },
+      {
+        "command": "donelog.ask",
+        "title": "%command.ask%",
+        "category": "donelog",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "donelog.addTask",
+        "title": "%command.addTask%",
+        "category": "donelog",
+        "icon": "$(add)"
+      },
+      {
+        "command": "donelog.markDone",
+        "title": "%command.markDone%",
+        "category": "donelog",
+        "icon": "$(check)"
+      },
+      {
+        "command": "donelog.showTask",
+        "title": "%command.showTask%",
+        "category": "donelog"
+      },
+      {
+        "command": "donelog.exportMarkdown",
+        "title": "%command.exportMarkdown%",
+        "category": "donelog",
+        "icon": "$(export)"
+      },
+      {
+        "command": "donelog.initialize",
+        "title": "%command.initialize%",
+        "category": "donelog",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "donelog.installCli",
+        "title": "%command.installCli%",
+        "category": "donelog"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "donelog.ask",
+          "when": "view == donelog.tasks && donelog.ready",
+          "group": "navigation@1"
+        },
+        {
+          "command": "donelog.search",
+          "when": "view == donelog.tasks && donelog.ready",
+          "group": "navigation@2"
+        },
+        {
+          "command": "donelog.addTask",
+          "when": "view == donelog.tasks && donelog.ready",
+          "group": "navigation@3"
+        },
+        {
+          "command": "donelog.refresh",
+          "when": "view == donelog.tasks",
+          "group": "navigation@4"
+        },
+        {
+          "command": "donelog.exportMarkdown",
+          "when": "view == donelog.tasks && donelog.ready",
+          "group": "1_actions@1"
+        },
+        {
+          "command": "donelog.initialize",
+          "when": "view == donelog.tasks && donelog.ready",
+          "group": "1_actions@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "donelog.markDone",
+          "when": "view == donelog.tasks && viewItem =~ /^task\\.(todo|in_progress)$/",
+          "group": "inline"
+        },
+        {
+          "command": "donelog.markDone",
+          "when": "view == donelog.tasks && viewItem =~ /^task\\.(todo|in_progress)$/",
+          "group": "1_actions"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "donelog.showTask",
+          "when": "false"
+        },
+        {
+          "command": "donelog.search",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.ask",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.addTask",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.markDone",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.exportMarkdown",
+          "when": "donelog.ready"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "donelog",
+      "properties": {
+        "donelog.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%config.path%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "check-types": "tsc --noEmit",
+    "compile": "npm run check-types && node esbuild.mjs",
+    "package": "npm run check-types && node esbuild.mjs --production",
+    "compile-tests": "tsc -p . --outDir out",
+    "pretest": "npm run compile && npm run compile-tests",
+    "test": "vscode-test",
+    "vsix": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

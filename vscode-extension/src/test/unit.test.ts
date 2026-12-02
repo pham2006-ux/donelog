@@ -1,0 +1,332 @@
+// Tests for the parts that do not need the VS Code window.
+import * as assert from "node:assert/strict";
+import * as path from "node:path";
+
+import { ASK_TIMEOUT_MS, DonelogCli, DonelogError, type Exec, type ExecOptions, type ExecResult, nodeExec } from "../cli";
+import { taskIdFrom, validateTitle } from "../commands";
+import { type SearchEnvironment, findCommand, isInside, resolveDonelog } from "../executable";
+import { groupByStatus, openTasks, splitKeywords } from "../grouping";
+import { escapeHtml, formatLocalTime, renderAnswerPage, renderTaskPage, showTaskLink } from "../html";
+import { OutputShapeError, type Task, parseTask, parseTaskList } from "../types";
+
+function rawTask(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 1,
+    display_id: "T-0001",
+    title: "Login",
+    summary: "- added auth",
+    status: "done",
+    source: "ai",
+    agent: "claude-code",
+    files: ["src/auth.py"],
+    tags: ["auth"],
+    created_at: "2026-12-02T01:02:03+00:00",
+    updated_at: "2026-12-02T01:02:03+00:00",
+    completed_at: "2026-12-02T01:02:03+00:00",
+    ...overrides,
+  };
+}
+
+function task(overrides: Record<string, unknown> = {}): Task {
+  return parseTask(rawTask(overrides));
+}
+
+const TASK_LABELS = {
+  status: { todo: "Not started", in_progress: "In progress", done: "Done" },
+  source: "Recorded by",
+  created: "Created",
+  updated: "Updated",
+  completed: "Completed",
+  summary: "Summary",
+  noSummary: "No summary.",
+  files: "Files",
+  tags: "Tags",
+} as const;
+
+const ANSWER_LABELS = {
+  question: "Question",
+  verdict: { todo: "Not started", in_progress: "In progress", done: "Done", not_found: "Not recorded" },
+  evidence: "Evidence",
+  noEvidence: "None",
+  droppedNote: (count: number) => `Removed ${count}`,
+} as const;
+
+// --- types ---------------------------------------------------------------------
+
+suite("parsing the CLI's JSON", () => {
+  test("reads a task and renames fields", () => {
+    const parsed = task();
+    assert.equal(parsed.displayId, "T-0001");
+    assert.deepEqual(parsed.files, ["src/auth.py"]);
+    assert.equal(parsed.completedAt, "2026-12-02T01:02:03+00:00");
+  });
+
+  test("accepts a missing agent and completion time", () => {
+    const parsed = task({ agent: null, completed_at: null });
+    assert.equal(parsed.agent, null);
+    assert.equal(parsed.completedAt, null);
+  });
+
+  test("rejects unknown statuses and wrong types", () => {
+    assert.throws(() => parseTask(rawTask({ status: "maybe" })), OutputShapeError);
+    assert.throws(() => parseTask(rawTask({ id: "1" })), OutputShapeError);
+    assert.throws(() => parseTask(rawTask({ files: [1] })), OutputShapeError);
+    assert.throws(() => parseTask(null), OutputShapeError);
+  });
+
+  test("reads a task list", () => {
+    const list = parseTaskList({ count: 1, truncated: false, tasks: [rawTask()] });
+    assert.equal(list.tasks.length, 1);
+    assert.equal(list.truncated, false);
+  });
+});
+
+// --- cli -----------------------------------------------------------------------
+
+class FakeExec {
+  readonly calls: { file: string; args: readonly string[]; options: ExecOptions }[] = [];
+  constructor(private readonly result: ExecResult) {}
+  readonly exec: Exec = async (file, args, options) => {
+    this.calls.push({ file, args, options });
+    return this.result;
+  };
+}
+
+function okOutput(data: unknown): ExecResult {
+  return { stdout: `${JSON.stringify({ ok: true, data })}\n`, stderr: "" };
+}
+
+suite("running the CLI", () => {
+  test("lists tasks with --json in the project folder", async () => {
+    const fake = new FakeExec(okOutput({ count: 1, truncated: false, tasks: [rawTask()] }));
+    const cli = new DonelogCli("/bin/donelog", "/project", fake.exec);
+
+    const list = await cli.list();
+
+    assert.equal(list.tasks[0]?.title, "Login");
+    assert.deepEqual(fake.calls[0]?.args, ["list", "--limit", "0", "--json"]);
+    assert.equal(fake.calls[0]?.options.cwd, "/project");
+  });
+
+  test("puts user text after -- so it is never read as an option", async () => {
+    const fake = new FakeExec(okOutput(rawTask({ status: "todo" })));
+    const cli = new DonelogCli("/bin/donelog", "/project", fake.exec);
+
+    await cli.add("--help me", "todo");
+
+    assert.deepEqual(fake.calls[0]?.args, ["add", "--status", "todo", "--json", "--", "--help me"]);
+  });
+
+  test("gives the AI more time", async () => {
+    const fake = new FakeExec(okOutput({ verdict: "not_found", explanation: "", tasks: [], dropped_ids: [] }));
+    await new DonelogCli("/bin/donelog", "/p", fake.exec).ask("done?");
+    assert.equal(fake.calls[0]?.options.timeoutMs, ASK_TIMEOUT_MS);
+    assert.deepEqual(fake.calls[0]?.args, ["ask", "--json", "--", "done?"]);
+  });
+
+  test("passes the init options as flags", async () => {
+    const fake = new FakeExec(okOutput({ root: "/p", register_command: "claude mcp add", claude: null }));
+    await new DonelogCli("/bin/donelog", "/p", fake.exec).init({ addClaudeMd: true, connectClaude: true });
+    assert.deepEqual(fake.calls[0]?.args, ["init", "--json", "--yes", "--connect-claude"]);
+  });
+
+  test("turns a CLI error into a DonelogError with its code", async () => {
+    const fake = new FakeExec({
+      stdout: JSON.stringify({ ok: false, error: { code: "not_initialized", message: "run init" } }),
+      stderr: "",
+    });
+    await assert.rejects(new DonelogCli("/bin/donelog", "/p", fake.exec).list(), (error: unknown) => {
+      assert.ok(error instanceof DonelogError);
+      assert.equal(error.code, "not_initialized");
+      assert.equal(error.message, "run init");
+      return true;
+    });
+  });
+
+  test("treats unknown error codes as failed", async () => {
+    const fake = new FakeExec({ stdout: JSON.stringify({ ok: false, error: { code: "new" } }), stderr: "" });
+    await assert.rejects(new DonelogCli("/bin/donelog", "/p", fake.exec).list(), { code: "failed" });
+  });
+
+  test("reports output that is not JSON, with the error text", async () => {
+    const fake = new FakeExec({ stdout: "", stderr: "Error: No such option: --json" });
+    await assert.rejects(new DonelogCli("/bin/donelog", "/p", fake.exec).list(), (error: unknown) => {
+      assert.ok(error instanceof DonelogError);
+      assert.equal(error.code, "bad_output");
+      assert.match(error.message, /No such option/);
+      return true;
+    });
+  });
+
+  test("reports JSON of the wrong shape", async () => {
+    const fake = new FakeExec(okOutput({ tasks: "nope" }));
+    await assert.rejects(new DonelogCli("/bin/donelog", "/p", fake.exec).list(), { code: "bad_output" });
+  });
+
+  test("maps run failures to codes", async () => {
+    const cases: [ExecResult["failure"], string][] = [
+      ["notFound", "cli_missing"],
+      ["timeout", "timeout"],
+      ["cancelled", "cancelled"],
+      ["startFailed", "failed"],
+    ];
+    for (const [failure, code] of cases) {
+      const fake = new FakeExec({ stdout: "", stderr: "", ...(failure ? { failure } : {}) });
+      await assert.rejects(new DonelogCli("/bin/donelog", "/p", fake.exec).list(), { code });
+    }
+  });
+
+  test("nodeExec reports a program that does not exist", async () => {
+    const missing = path.join(path.parse(process.cwd()).root, "no-such-folder", "donelog-missing");
+    const result = await nodeExec(missing, [], { cwd: process.cwd(), timeoutMs: 5000 });
+    assert.equal(result.failure, "notFound");
+  });
+});
+
+// --- executable ------------------------------------------------------------------
+
+function environment(
+  platform: NodeJS.Platform,
+  pathVariable: string,
+  files: readonly string[],
+  excludedFolders: readonly string[] = [],
+): SearchEnvironment {
+  return {
+    platform,
+    pathVariable,
+    homeDir: platform === "win32" ? "C:\\Users\\me" : "/home/me",
+    excludedFolders,
+    isExecutableFile: (file) => files.includes(file),
+  };
+}
+
+suite("finding the donelog command", () => {
+  test("searches absolute PATH entries and skips relative ones", () => {
+    const env = environment("linux", ".:bin:/usr/local/bin", ["bin/donelog", "/usr/local/bin/donelog"]);
+    assert.equal(findCommand("donelog", env), "/usr/local/bin/donelog");
+  });
+
+  test("on Windows, only .exe files count and quotes are removed", () => {
+    const env = environment("win32", '"C:\\Tools";C:\\npm', ["C:\\npm\\donelog.cmd", "C:\\Tools\\donelog.exe"]);
+    assert.equal(findCommand("donelog", env), "C:\\Tools\\donelog.exe");
+  });
+
+  test("skips PATH entries inside the open folder", () => {
+    const env = environment(
+      "win32",
+      "C:\\Repo\\bin;C:\\Tools",
+      ["C:\\Repo\\bin\\donelog.exe", "C:\\Tools\\donelog.exe"],
+      ["c:\\repo"],
+    );
+    assert.equal(findCommand("donelog", env), "C:\\Tools\\donelog.exe");
+    assert.ok(isInside("/home/me/repo/bin", "/home/me/repo", "linux"));
+    assert.ok(isInside("/home/me/repo", "/home/me/repo", "linux"));
+    assert.ok(!isInside("/home/me/repo-other", "/home/me/repo", "linux"));
+  });
+
+  test("falls back to ~/.local/bin", () => {
+    const env = environment("win32", "", ["C:\\Users\\me\\.local\\bin\\donelog.exe"]);
+    assert.deepEqual(resolveDonelog("", env), { kind: "found", path: "C:\\Users\\me\\.local\\bin\\donelog.exe" });
+  });
+
+  test("reports a missing command", () => {
+    assert.deepEqual(resolveDonelog("", environment("linux", "/usr/bin", [])), { kind: "missing" });
+  });
+
+  test("checks the setting", () => {
+    const env = environment("win32", "", ["C:\\tools\\donelog.exe"]);
+    assert.deepEqual(resolveDonelog("donelog.exe", env), { kind: "invalidSetting", reason: "notAbsolute" });
+    assert.deepEqual(resolveDonelog("C:\\tools\\donelog.cmd", env), { kind: "invalidSetting", reason: "notExe" });
+    assert.deepEqual(resolveDonelog("C:\\tools\\donelog.ps1", env), { kind: "invalidSetting", reason: "notExe" });
+    assert.deepEqual(resolveDonelog("C:\\other\\donelog.exe", env), { kind: "invalidSetting", reason: "notFound" });
+    assert.deepEqual(resolveDonelog(" C:\\tools\\donelog.exe ", env), { kind: "found", path: "C:\\tools\\donelog.exe" });
+  });
+});
+
+// --- grouping and input --------------------------------------------------------------
+
+suite("grouping and input", () => {
+  test("groups tasks: in progress, not started, done", () => {
+    const groups = groupByStatus([task({ id: 1 }), task({ id: 2, status: "todo" }), task({ id: 3, status: "in_progress" })]);
+    assert.deepEqual(
+      groups.map((group) => [group.status, group.tasks.map((item) => item.id)]),
+      [
+        ["in_progress", [3]],
+        ["todo", [2]],
+        ["done", [1]],
+      ],
+    );
+  });
+
+  test("open tasks are the ones not done", () => {
+    assert.deepEqual(
+      openTasks([task({ id: 1 }), task({ id: 2, status: "todo" })]).map((item) => item.id),
+      [2],
+    );
+  });
+
+  test("splits keywords on normal and full-width spaces", () => {
+    assert.deepEqual(splitKeywords("  ログイン　画面 auth "), ["ログイン", "画面", "auth"]);
+  });
+
+  test("reads task IDs from many forms", () => {
+    assert.equal(taskIdFrom(7), 7);
+    assert.equal(taskIdFrom("T-0012"), 12);
+    assert.equal(taskIdFrom("t12"), 12);
+    assert.equal(taskIdFrom({ kind: "task", task: task({ id: 5 }) }), 5);
+    assert.equal(taskIdFrom(0), undefined);
+    assert.equal(taskIdFrom("T-0000"), undefined);
+    assert.equal(taskIdFrom("abc"), undefined);
+    assert.equal(taskIdFrom(undefined), undefined);
+  });
+
+  test("checks the title length like the CLI does", () => {
+    assert.ok(validateTitle("   "));
+    assert.equal(validateTitle("a".repeat(60)), undefined);
+    assert.ok(validateTitle("a".repeat(61)));
+    assert.equal(validateTitle("😀".repeat(60)), undefined); // an emoji is one character
+  });
+});
+
+// --- html ----------------------------------------------------------------------------
+
+suite("detail panel HTML", () => {
+  test("escapes every special character", () => {
+    assert.equal(escapeHtml(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+  });
+
+  test("never lets task text become HTML", () => {
+    const html = renderTaskPage(
+      task({ title: "<script>alert(1)</script>", summary: "<img src=x onerror=alert(1)>", files: ["<b>.py"] }),
+      TASK_LABELS,
+    );
+    assert.ok(!html.includes("<script>alert"));
+    assert.ok(!html.includes("<img"));
+    assert.ok(html.includes("&lt;script&gt;"));
+    assert.match(html, /Content-Security-Policy" content="default-src 'none'/);
+  });
+
+  test("shows the summary, files and tags", () => {
+    const html = renderTaskPage(task(), TASK_LABELS);
+    assert.ok(html.includes("- added auth"));
+    assert.ok(html.includes("src/auth.py"));
+    assert.ok(html.includes("claude-code"));
+  });
+
+  test("links evidence tasks with the showTask command only", () => {
+    const evidence = task({ id: 42, display_id: "T-0042" });
+    const html = renderAnswerPage(
+      "Is login done?",
+      { verdict: "done", explanation: "Yes.", tasks: [evidence], droppedIds: ["T-0099"] },
+      ANSWER_LABELS,
+    );
+    assert.equal(showTaskLink(evidence), `command:donelog.showTask?${encodeURIComponent("[42]")}`);
+    assert.ok(html.includes(escapeHtml(showTaskLink(evidence))));
+    assert.ok(html.includes("Removed 1"));
+  });
+
+  test("formats times and keeps unknown text", () => {
+    assert.match(formatLocalTime("2026-12-02T01:02:03+00:00"), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    assert.equal(formatLocalTime("yesterday"), "yesterday");
+  });
+});

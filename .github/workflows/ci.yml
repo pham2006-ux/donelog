@@ -34,3 +34,47 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -q
+
+  extension:
+    name: VS Code extension / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.1
+
+      - name: Install the donelog CLI used by the tests
+        run: uv sync --python 3.11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+
+      - name: Install dependencies
+        working-directory: vscode-extension
+        run: npm ci
+
+      - name: Type check
+        working-directory: vscode-extension
+        run: npm run check-types
+
+      - name: Run tests in VS Code (Linux)
+        if: runner.os == 'Linux'
+        working-directory: vscode-extension
+        run: xvfb-run -a npm test
+
+      - name: Run tests in VS Code (Windows)
+        if: runner.os == 'Windows'
+        working-directory: vscode-extension
+        run: npm test
+
+      - name: Package
+        working-directory: vscode-extension
+        run: npx vsce package --no-dependencies

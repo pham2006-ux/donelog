@@ -1,6 +1,6 @@
 # Task log
 
-14 tasks
+16 tasks
 
 ## T-0001 MCPサーバーと5つの道具を作った
 
@@ -208,3 +208,35 @@
 - init --connect-claude で claude mcp add をプロジェクトのフォルダで実行するようにした
 - 登録済みのときは already_registered と返す。本物の Claude Code で確認した
 - テストを 172 件から 211 件に増やした
+
+## T-0015 VS Code拡張を作った（サイドバー・検索・AIに聞く・追加・完了）
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 08:27 UTC
+- Updated: 2026-12-02 08:27 UTC
+- Completed: 2026-12-02 08:27 UTC
+- Files: `vscode-extension/`, `.github/workflows/ci.yml`, `README.md`, `README.ja.md`, `CONTRIBUTING.md`
+- Tags: vscode, extension, gui, typescript
+
+- vscode-extension/ に TypeScript の拡張を作った（donelog CLI を --json で呼ぶ）
+- サイドバーに状態ごとの一覧、詳細パネル、検索・AIに聞く・追加・完了・書き出し・初期化を付けた
+- donelog.db だけを見張って自動更新する（-wal/-shm を見ると無限に読み直すバグを直した）
+- 英語と日本語の表示、本物の VS Code と CLI を使うテスト 42 件を用意した
+- .vsix を作って VS Code にインストールし、CI に拡張のジョブを足した
+
+## T-0016 コードレビューの指摘を直した（uv の起動・PATH・AI検索の設定）
+
+- Status: done
+- Source: ai (claude-code)
+- Created: 2026-12-02 08:27 UTC
+- Updated: 2026-12-02 08:27 UTC
+- Completed: 2026-12-02 08:27 UTC
+- Files: `vscode-extension/src/commands.ts`, `vscode-extension/src/executable.ts`, `vscode-extension/src/controller.ts`, `src/donelog/backends.py`, `src/donelog/connect.py`
+- Tags: security, review, vscode
+
+- 拡張の「インストール」ボタンが uv をフルパスで、シェルなしでホームから起動するようにした
+- PATH のうち開いているフォルダの中は探さないようにした。donelog.path は .exe だけ受け付ける
+- donelog ask は空の一時フォルダで claude を --setting-sources user 付きで動かすようにした
+- 確認なしの初期化はテストのときだけにした。読み込みエラーを必ず画面に出すようにした
+- PyPI の donelog の名前はまだ未登録。拡張を公開する前に登録が必要

@@ -74,6 +74,20 @@ claude mcp list
 
 - 登録を消すとき：`claude mcp remove donelog`
 
+## VS Code 拡張機能
+
+[vscode-extension/](vscode-extension/) フォルダに、VS Code の拡張機能があります。サイドバーにタスクを表示し、Claude Code の作業中も自動で更新されます。検索・AIへの質問・追加・完了・書き出しもできます。上の `donelog` コマンドを使って動くので、先にそちらをインストールしてください。
+まだ Marketplace には公開していません。試すときは、リポジトリから作ってインストールします（Node.js 20 以上が必要です）。
+
+```powershell
+cd vscode-extension
+npm ci
+npx vsce package --no-dependencies
+code --install-extension donelog-0.1.0.vsix
+```
+
+くわしくは [vscode-extension/README.md](vscode-extension/README.md) を見てください。
+
 ## 普通の言葉で質問する（AI検索）
 
 ```powershell

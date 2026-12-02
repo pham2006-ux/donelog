@@ -43,7 +43,17 @@ Small, concrete examples help a lot.
    uv run ruff format --check .
    ```
 
-5. Add a line to the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md).
+   For the VS Code extension (you also need Node.js 20 or later):
+
+   ```sh
+   cd vscode-extension
+   npm ci
+   npm test        # builds, then runs the tests inside a downloaded VS Code
+   ```
+
+   The extension tests use the real `donelog` CLI from the repository's `.venv`, so run `uv sync` first. Press F5 in VS Code with the `vscode-extension` folder open to try your change.
+
+5. Add a line to the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md) (or [vscode-extension/CHANGELOG.md](vscode-extension/CHANGELOG.md)).
 6. Open the pull request and explain what changed and why. GitHub Actions runs the tests on Windows and Ubuntu.
 
 Commit messages use the form `type: short description`, where `type` is one of

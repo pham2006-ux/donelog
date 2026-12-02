@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -51,6 +52,20 @@ def test_claude_code_sends_prompt_on_stdin_with_schema(monkeypatch: pytest.Monke
     assert "--no-session-persistence" in command
     assert kwargs["input"] == "prompt with & | % ^ and\nnewlines"
     assert all("\n" not in part for part in command)
+
+
+def test_claude_code_ignores_project_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    runner = FakeRunner(claude_output(structured_output=ANSWER))
+
+    ClaudeCodeBackend(executable="claude", runner=runner).complete("s", "p", ANSWER_SCHEMA)
+
+    ((command, kwargs),) = runner.calls
+    assert command[command.index("--setting-sources") + 1] == "user"
+    assert kwargs["cwd"] != tmp_path  # an empty temporary folder, not the project
+    assert not Path(kwargs["cwd"]).exists()  # removed afterwards
 
 
 def test_claude_code_removes_api_key_from_child_environment(

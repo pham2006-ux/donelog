@@ -1,0 +1,20 @@
+{
+  "description": "See what your AI coding agent (Claude Code) did as tasks: list, search and ask about them in the sidebar.",
+  "untrustedWorkspaces": "donelog runs the donelog command, so it is turned off in Restricted Mode.",
+  "view.tasks": "Tasks",
+  "welcome.noFolder": "Open a folder to see its donelog tasks.\n[Open Folder](command:vscode.openFolder)",
+  "welcome.cliMissing": "The donelog command was not found. donelog runs on Python and is installed with uv.\n[Install donelog](command:donelog.installCli)\nAlready installed? Set its full path in the settings, then reload.\n[Open Settings](command:workbench.action.openSettings?%5B%22donelog.path%22%5D)\n[Reload](command:donelog.refresh)",
+  "welcome.notInitialized": "donelog is not set up in this folder yet.\n[Start donelog in This Folder](command:donelog.initialize)\nThis creates .donelog/ and connects Claude Code.",
+  "welcome.empty": "No tasks yet. When Claude Code works in this folder, its tasks appear here.\n[Add Task](command:donelog.addTask)",
+  "welcome.error": "donelog could not load the tasks. See the message above.\n[Reload](command:donelog.refresh)",
+  "command.refresh": "Reload",
+  "command.search": "Search Tasks",
+  "command.ask": "Ask AI",
+  "command.addTask": "Add Task",
+  "command.markDone": "Mark as Done",
+  "command.showTask": "Show Task",
+  "command.exportMarkdown": "Export as Markdown",
+  "command.initialize": "Start donelog in This Folder",
+  "command.installCli": "Install donelog CLI",
+  "config.path": "Full path of the `donelog` command (for example `C:\\Users\\you\\.local\\bin\\donelog.exe`). Leave empty to find it on PATH or in `~/.local/bin`. This can only be set in the user settings."
+}

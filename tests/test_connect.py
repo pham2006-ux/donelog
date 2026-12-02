@@ -124,6 +124,17 @@ def test_register_reports_other_failures_with_the_output(tmp_path: Path) -> None
     assert "Invalid scope" in result.message
 
 
+def test_register_failure_message_has_no_terminal_codes(tmp_path: Path) -> None:
+    runner = FakeRunner(1, stderr="\x1b[31mError:\x1b[0m bad\x07 thing")
+
+    result = register_with_claude_code(
+        tmp_path, SERVER_ARGS, runner=runner, finder=found("/usr/bin/claude"), env={}
+    )
+
+    assert "Error: bad thing" in result.message
+    assert "\x1b" not in result.message
+
+
 def test_register_reports_a_timeout(tmp_path: Path) -> None:
     def slow(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         raise subprocess.TimeoutExpired(command, 60)

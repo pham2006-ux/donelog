@@ -1,0 +1,11 @@
+src/**
+out/**
+node_modules/**
+.vscode/**
+.vscode-test/**
+.vscode-test.mjs
+tsconfig.json
+esbuild.mjs
+**/*.map
+**/*.ts
+*.vsix

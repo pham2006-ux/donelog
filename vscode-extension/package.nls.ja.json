@@ -1,0 +1,20 @@
+{
+  "description": "AIコーディングエージェント（Claude Code）がした作業を、タスクとしてサイドバーで一覧・検索し、AIに質問できます。",
+  "untrustedWorkspaces": "donelog は donelog コマンドを実行するため、制限モードでは動きません。",
+  "view.tasks": "タスク",
+  "welcome.noFolder": "フォルダを開くと、そのフォルダの donelog のタスクが出ます。\n[フォルダを開く](command:vscode.openFolder)",
+  "welcome.cliMissing": "donelog のコマンドが見つかりません。donelog は Python で動き、uv でインストールします。\n[donelog をインストールする](command:donelog.installCli)\nインストール済みなら、設定でフルパスを指定してから読み込み直してください。\n[設定を開く](command:workbench.action.openSettings?%5B%22donelog.path%22%5D)\n[読み込み直す](command:donelog.refresh)",
+  "welcome.notInitialized": "このフォルダでは、まだ donelog を始めていません。\n[このフォルダで donelog を始める](command:donelog.initialize)\n.donelog/ を作り、Claude Code とつなぎます。",
+  "welcome.empty": "タスクはまだありません。Claude Code がこのフォルダで作業すると、ここにタスクが出ます。\n[タスクを追加](command:donelog.addTask)",
+  "welcome.error": "タスクを読み込めませんでした。上のメッセージを確認してください。\n[読み込み直す](command:donelog.refresh)",
+  "command.refresh": "読み込み直す",
+  "command.search": "タスクを検索",
+  "command.ask": "AIに聞く",
+  "command.addTask": "タスクを追加",
+  "command.markDone": "完了にする",
+  "command.showTask": "タスクを表示",
+  "command.exportMarkdown": "Markdown に書き出す",
+  "command.initialize": "このフォルダで donelog を始める",
+  "command.installCli": "donelog CLI をインストール",
+  "config.path": "`donelog` コマンドのフルパス（例: `C:\\Users\\you\\.local\\bin\\donelog.exe`）。空のままなら、PATH と `~/.local/bin` から探します。ユーザー設定でだけ指定できます。"
+}

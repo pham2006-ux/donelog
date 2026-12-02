@@ -74,6 +74,20 @@ You should see `donelog: ... ✓ Connected`. From now on, Claude Code records it
 
 - To remove the registration: `claude mcp remove donelog`
 
+## VS Code extension
+
+The [vscode-extension/](vscode-extension/) folder has a VS Code extension that shows the tasks in the sidebar, updates live while Claude Code works, and lets you search, ask, add, complete and export tasks. It uses the `donelog` command above, so install that first.
+It is not on the Marketplace yet. To try it, build and install it from the repository (you need Node.js 20 or later):
+
+```sh
+cd vscode-extension
+npm ci
+npx vsce package --no-dependencies
+code --install-extension donelog-0.1.0.vsix
+```
+
+See [vscode-extension/README.md](vscode-extension/README.md) for details.
+
 ## Ask in plain words (AI search)
 
 ```sh
