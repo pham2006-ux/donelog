@@ -118,15 +118,18 @@
 
 ## T-0009 公開準備(CI・CONTRIBUTING・CHANGELOG)
 
-- Status: in_progress
+- Status: done
 - Source: ai (claude-code)
 - Created: 2026-12-02 05:55 UTC
-- Updated: 2026-12-02 05:55 UTC
+- Updated: 2026-12-02 06:04 UTC
+- Completed: 2026-12-02 06:04 UTC
 - Tags: phase4, release
 
-- GitHub Actions で Windows と Ubuntu のテストと Ruff を回す
-- CONTRIBUTING.md と CHANGELOG.md を作る
-- コードレビューの指摘を直す
+- GitHub Actions で Windows/Ubuntu × Python 3.11/3.14 の4通りすべて合格した
+- setup-uv のタグ指定ミス(v10 は存在しない)を v10.4.1 に直した
+- CONTRIBUTING.md と CHANGELOG.md を作った
+- コードレビューの指摘(HIGH 2件・MEDIUM 8件)を直した
+- 要件定義書のフェーズ4にチェックを付けた
 
 ## T-0010 コードレビューの指摘を直した(安全性・入力チェック)
 
