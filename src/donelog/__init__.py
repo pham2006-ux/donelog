@@ -1,5 +1,5 @@
 """donelog: record what your AI coding agent did as tasks, and search them later."""
 
-from importlib.metadata import version
-
-__version__ = version("donelog")
+# Written here instead of read with importlib.metadata: that lookup took about
+# 0.2 s on every command. tests/test_version.py checks it matches pyproject.toml.
+__version__ = "0.1.1"

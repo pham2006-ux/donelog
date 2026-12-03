@@ -9,11 +9,39 @@ import * as vscode from "vscode";
 
 import { DonelogCli, DonelogError, type Exec, nodeExec } from "./cli";
 import { type Resolution, type SearchEnvironment, resolveDonelog } from "./executable";
-import { describeError, invalidSettingMessage } from "./labels";
+import { findProjectRoot } from "./files";
+import { putFirst, withoutIds } from "./grouping";
+import {
+  type Direction,
+  type RestoreItem,
+  type TaskChange,
+  UndoHistory,
+  applyRestore,
+  restoreItems,
+} from "./history";
+import { type StepKind, describeError, invalidSettingMessage, stepLabel } from "./labels";
+import type { NewTask, TaskChanges } from "./newTask";
 import type { TaskTreeProvider, TreeNode } from "./taskTree";
-import type { Answer, DoneResult, ExportResult, InitResult, Status, StatusResult, Task } from "./types";
+import type {
+  Answer,
+  DoctorResult,
+  DoneResult,
+  ExportResult,
+  InitResult,
+  Status,
+  StatusResult,
+  Task,
+} from "./types";
 
 export type ViewState = "noFolder" | "cliMissing" | "notInitialized" | "empty" | "ready" | "error";
+
+/** What Undo or Redo did. */
+export interface HistoryOutcome {
+  /** Such as "deleting T-0003". */
+  readonly label: string;
+  /** What was written back. `task: null` means the task was removed. */
+  readonly items: readonly RestoreItem[];
+}
 
 const REFRESH_DELAY_MS = 300;
 
@@ -63,6 +91,8 @@ export class Controller implements vscode.Disposable {
   private refreshTimer: NodeJS.Timeout | undefined;
   private watcher: vscode.FileSystemWatcher | undefined;
   private watchedFolder: string | undefined;
+  private readonly history = new UndoHistory();
+  private writes: Promise<unknown> = Promise.resolve();
   private readonly stateChanged = new vscode.EventEmitter<ViewState>();
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -81,7 +111,10 @@ export class Controller implements vscode.Disposable {
           this.scheduleRefresh();
         }
       }),
-      vscode.workspace.onDidChangeWorkspaceFolders(() => this.scheduleRefresh()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        this.history.clear(); // the steps may belong to a folder that is gone
+        this.scheduleRefresh();
+      }),
       vscode.window.onDidChangeWindowState((window) => {
         if (window.focused) {
           this.scheduleRefresh(); // catches changes the file watcher missed
@@ -100,6 +133,12 @@ export class Controller implements vscode.Disposable {
 
   folder(): vscode.WorkspaceFolder | undefined {
     return pickFolder();
+  }
+
+  /** The folder that holds .donelog/ (the open folder or a parent), for task file paths. */
+  projectRoot(): string | undefined {
+    const folder = this.folder();
+    return folder === undefined ? undefined : findProjectRoot(folder.uri.fsPath, fs.existsSync);
   }
 
   resolve(): Resolution {
@@ -193,6 +232,7 @@ export class Controller implements vscode.Disposable {
     this.watcher?.dispose();
     this.watcher = undefined;
     this.watchedFolder = key;
+    this.history.clear(); // the steps belong to the other folder's task log
     if (folder === undefined) {
       return;
     }
@@ -203,9 +243,14 @@ export class Controller implements vscode.Disposable {
       new vscode.RelativePattern(folder, ".donelog/donelog.db"),
     );
     const onChange = (): void => this.scheduleRefresh();
+    // A new or deleted database is another task log: the old steps do not fit it.
+    const onNewDatabase = (): void => {
+      this.history.clear();
+      this.scheduleRefresh();
+    };
     watcher.onDidChange(onChange);
-    watcher.onDidCreate(onChange);
-    watcher.onDidDelete(onChange);
+    watcher.onDidCreate(onNewDatabase);
+    watcher.onDidDelete(onNewDatabase);
     this.watcher = watcher;
   }
 
@@ -221,26 +266,146 @@ export class Controller implements vscode.Disposable {
     return this.findTask(id) ?? (await this.cli().show(id));
   }
 
-  async add(title: string, status: Status): Promise<Task> {
-    const task = await this.cli().add(title, status);
-    await this.refresh();
-    return task;
+  /**
+   * Show a change at once, without waiting for another CLI run (each takes about
+   * 0.5 s on Windows). The reload started next reads the task log after the change
+   * was written, so it replaces this guess with the stored state a moment later.
+   * It also makes any older reload, which may have read the log before the change,
+   * too old to be shown.
+   */
+  private showChange(change: (tasks: readonly Task[]) => readonly Task[]): void {
+    const tasks = change(this.currentTasks);
+    this.apply(this.generation, tasks.length > 0 ? "ready" : "empty", tasks);
+    void this.refresh();
   }
 
+  /**
+   * Run the person's changes and Undo/Redo one at a time, in the order they were
+   * asked for. Pressing Undo while a delete is still running must undo that
+   * delete, not the step before it; and Undo twice must undo two steps.
+   */
+  private inOrder<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.writes.then(work);
+    this.writes = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Remember a step for Undo. `tasks` name it, such as "deleting T-0003". */
+  private record(cli: DonelogCli, kind: StepKind, tasks: readonly Task[], changes: readonly TaskChange[]): void {
+    this.history.record({ label: stepLabel(kind, tasks), folder: cli.cwd, changes });
+  }
+
+  /** Changes that can be undone: older CLIs send no "before", so their changes cannot. */
+  private static undoable(results: readonly StatusResult[]): TaskChange[] {
+    return results.flatMap((result) =>
+      result.changed && result.before !== null ? [{ id: result.task.id, before: result.before, after: result.task }] : [],
+    );
+  }
+
+  add(newTask: NewTask): Promise<Task> {
+    return this.inOrder(async () => {
+      const cli = this.cli();
+      const task = await cli.add(newTask);
+      this.record(cli, "add", [task], [{ id: task.id, before: null, after: task }]);
+      this.showChange((tasks) => putFirst(tasks, [task]));
+      return task;
+    });
+  }
+
+  edit(id: number, changes: TaskChanges): Promise<StatusResult> {
+    return this.inOrder(async () => {
+      const cli = this.cli();
+      const result = await cli.edit(id, changes);
+      if (result.changed) {
+        this.record(cli, "edit", [result.task], Controller.undoable([result]));
+        this.showChange((tasks) => putFirst(tasks, [result.task]));
+      }
+      return result;
+    });
+  }
+
+  /** `donelog status ID done`, not `donelog done`: only the first sends "before", which Undo needs. */
   async markDone(id: number): Promise<DoneResult> {
-    const result = await this.cli().done(id);
-    await this.refresh();
-    return result;
+    const [result] = await this.setStatus([id], "done");
+    if (result === undefined) {
+      throw new DonelogError("bad_output", "donelog status sent no result.");
+    }
+    return { task: result.task, alreadyDone: !result.changed };
   }
 
-  async setStatus(id: number, status: Status): Promise<StatusResult> {
-    const result = await this.cli().setStatus(id, status);
-    await this.refresh();
-    return result;
+  /** Give one or more tasks the same status. Nothing changes if one ID is missing. */
+  setStatus(ids: readonly number[], status: Status): Promise<readonly StatusResult[]> {
+    return this.inOrder(async () => {
+      const cli = this.cli();
+      const results = await cli.setStatus(ids, status);
+      const changed = results.filter((result) => result.changed).map((result) => result.task);
+      if (changed.length > 0) {
+        this.record(cli, "status", changed, Controller.undoable(results));
+        this.showChange((tasks) => putFirst(tasks, changed));
+      }
+      return results;
+    });
+  }
+
+  /** Delete tasks for good. The caller must have asked the person first. */
+  deleteTasks(ids: readonly number[]): Promise<readonly Task[]> {
+    return this.inOrder(async () => {
+      const cli = this.cli();
+      const deleted = await cli.deleteTasks(ids).catch((error: unknown) => {
+        if (error instanceof DonelogError && error.code === "not_found") {
+          void this.refresh(); // the list was out of date: one of the tasks is already gone
+        }
+        throw error;
+      });
+      const removed = deleted.map((task) => ({ id: task.id, before: task, after: null }));
+      this.record(cli, "delete", deleted, removed);
+      this.showChange((tasks) => withoutIds(tasks, deleted.map((task) => task.id)));
+      return deleted;
+    });
+  }
+
+  /** Undo the person's latest step in this window. Undefined when there is nothing to undo. */
+  undo(): Promise<HistoryOutcome | undefined> {
+    return this.inOrder(() => this.applyStep("undo"));
+  }
+
+  /** Redo the step that was undone last. Undefined when there is nothing to redo. */
+  redo(): Promise<HistoryOutcome | undefined> {
+    return this.inOrder(() => this.applyStep("redo"));
+  }
+
+  private async applyStep(direction: Direction): Promise<HistoryOutcome | undefined> {
+    const step = this.history.next(direction);
+    if (step === undefined) {
+      return undefined;
+    }
+    const cli = this.cli();
+    if (step.folder !== cli.cwd) {
+      // The steps were made in another folder's task log; never write them here.
+      this.history.clear();
+      return undefined;
+    }
+    const items = restoreItems(step, direction);
+    try {
+      await cli.restore(items);
+    } catch (error: unknown) {
+      if (error instanceof DonelogError && error.code === "conflict") {
+        this.history.forget(step); // it would fail again every time
+        void this.refresh(); // show what the tasks look like now
+      }
+      throw error;
+    }
+    this.history.moved(step, direction);
+    this.showChange((tasks) => applyRestore(tasks, items));
+    return { label: step.label, items };
   }
 
   ask(question: string, signal?: AbortSignal): Promise<Answer> {
     return this.cli().ask(question, signal);
+  }
+
+  doctor(): Promise<DoctorResult> {
+    return this.cli().doctor();
   }
 
   exportMarkdown(target: string): Promise<ExportResult> {

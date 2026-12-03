@@ -8,11 +8,11 @@
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pham2006-ux/tasklog_forEasyDevelop.git",
+    "url": "https://github.com/pham2006-ux/donelog.git",
     "directory": "vscode-extension"
   },
   "bugs": {
-    "url": "https://github.com/pham2006-ux/tasklog_forEasyDevelop/issues"
+    "url": "https://github.com/pham2006-ux/donelog/issues"
   },
   "engines": {
     "vscode": "^1.90.0"
@@ -127,6 +127,47 @@
         "category": "donelog"
       },
       {
+        "command": "donelog.editTask",
+        "title": "%command.editTask%",
+        "category": "donelog",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "donelog.deleteTasks",
+        "title": "%command.deleteTasks%",
+        "category": "donelog",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "donelog.undo",
+        "title": "%command.undo%",
+        "category": "donelog",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "donelog.redo",
+        "title": "%command.redo%",
+        "category": "donelog",
+        "icon": "$(redo)"
+      },
+      {
+        "command": "donelog.copyId",
+        "title": "%command.copyId%",
+        "category": "donelog",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "donelog.openFile",
+        "title": "%command.openFile%",
+        "category": "donelog"
+      },
+      {
+        "command": "donelog.connectClaude",
+        "title": "%command.connectClaude%",
+        "category": "donelog",
+        "icon": "$(plug)"
+      },
+      {
         "command": "donelog.exportMarkdown",
         "title": "%command.exportMarkdown%",
         "category": "donelog",
@@ -142,6 +183,12 @@
         "command": "donelog.installCli",
         "title": "%command.installCli%",
         "category": "donelog"
+      },
+      {
+        "command": "donelog.doctor",
+        "title": "%command.doctor%",
+        "category": "donelog",
+        "icon": "$(pulse)"
       }
     ],
     "menus": {
@@ -175,6 +222,11 @@
           "command": "donelog.initialize",
           "when": "view == donelog.tasks && donelog.ready",
           "group": "1_actions@2"
+        },
+        {
+          "command": "donelog.doctor",
+          "when": "view == donelog.tasks",
+          "group": "1_actions@3"
         }
       ],
       "view/item/context": [
@@ -197,11 +249,34 @@
           "command": "donelog.changeStatus",
           "when": "view == donelog.tasks && viewItem =~ /^task\\./",
           "group": "1_actions@2"
+        },
+        {
+          "command": "donelog.copyId",
+          "when": "view == donelog.tasks && viewItem =~ /^task\\./",
+          "group": "5_cutcopypaste@1"
+        },
+        {
+          "command": "donelog.editTask",
+          "when": "view == donelog.tasks && viewItem =~ /^task\\./ && !listMultiSelection",
+          "group": "7_modification@1"
+        },
+        {
+          "command": "donelog.deleteTasks",
+          "when": "view == donelog.tasks && viewItem =~ /^task\\./",
+          "group": "7_modification@2"
         }
       ],
       "commandPalette": [
         {
           "command": "donelog.showTask",
+          "when": "false"
+        },
+        {
+          "command": "donelog.copyId",
+          "when": "false"
+        },
+        {
+          "command": "donelog.openFile",
           "when": "false"
         },
         {
@@ -225,11 +300,79 @@
           "when": "donelog.ready"
         },
         {
+          "command": "donelog.editTask",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.deleteTasks",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.undo",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.redo",
+          "when": "donelog.ready"
+        },
+        {
           "command": "donelog.exportMarkdown",
+          "when": "donelog.ready"
+        },
+        {
+          "command": "donelog.connectClaude",
           "when": "donelog.ready"
         }
       ]
     },
+    "keybindings": [
+      {
+        "command": "donelog.search",
+        "key": "ctrl+alt+s",
+        "when": "donelog.ready"
+      },
+      {
+        "command": "donelog.ask",
+        "key": "ctrl+alt+a",
+        "when": "donelog.ready"
+      },
+      {
+        "command": "donelog.undo",
+        "key": "ctrl+alt+z",
+        "when": "donelog.ready"
+      },
+      {
+        "command": "donelog.redo",
+        "key": "ctrl+alt+y",
+        "when": "donelog.ready"
+      },
+      {
+        "command": "donelog.deleteTasks",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == donelog.tasks && listFocus && !inputFocus && donelog.ready",
+        "args": {
+          "selection": true
+        }
+      },
+      {
+        "command": "donelog.editTask",
+        "key": "f2",
+        "when": "focusedView == donelog.tasks && listFocus && !inputFocus && donelog.ready && !listMultiSelection",
+        "args": {
+          "selection": true
+        }
+      },
+      {
+        "command": "donelog.copyId",
+        "key": "ctrl+c",
+        "mac": "cmd+c",
+        "when": "focusedView == donelog.tasks && listFocus && !inputFocus && donelog.ready",
+        "args": {
+          "selection": true
+        }
+      }
+    ],
     "configuration": {
       "title": "donelog",
       "properties": {

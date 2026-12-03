@@ -1,6 +1,6 @@
 # donelog
 
-[日本語版 README](README.ja.md)
+[日本語版 README](https://github.com/pham2006-ux/donelog/blob/main/README.ja.md)
 
 <!-- Demo GIF goes here: ![demo](docs/demo.gif) -->
 
@@ -10,13 +10,20 @@
 - You can list and search those tasks later by keyword or status. Short Japanese words such as 「認証」 work too.
 - You can ask in plain words, like "Is the login feature done?", and get an answer backed by real task IDs.
 
+## Guides
+
+| Guide | For |
+| --- | --- |
+| [CLI guide](https://github.com/pham2006-ux/donelog/blob/main/docs/cli.md) ([日本語](https://github.com/pham2006-ux/donelog/blob/main/docs/cli.ja.md)) | Using donelog in a terminal, step by step |
+| [VS Code extension guide](https://github.com/pham2006-ux/donelog/blob/main/docs/vscode.md) ([日本語](https://github.com/pham2006-ux/donelog/blob/main/docs/vscode.ja.md)) | Using donelog from the sidebar of VS Code or Cursor |
+
 ## Installation
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. donelog is not on PyPI yet, so install it from the repository:
 
 ```sh
-git clone https://github.com/pham2006-ux/tasklog_forEasyDevelop.git
-cd tasklog_forEasyDevelop
+git clone https://github.com/pham2006-ux/donelog.git
+cd donelog
 uv tool install .
 ```
 
@@ -39,6 +46,8 @@ donelog list                      # newest first
 donelog search 認証               # keyword search
 donelog done T-0001               # mark as done
 donelog status T-0001 todo        # change the status (todo, in_progress, done)
+donelog edit T-0001 --title "Write the README (EN)"   # change what a task says
+donelog delete T-0001             # delete for good (asks first)
 ```
 
 ## Connect to Claude Code
@@ -64,6 +73,8 @@ claude mcp list
 
 You should see `donelog: ... ✓ Connected`. From now on, Claude Code records its work with the `add_task` and `update_task` tools, following the instructions that `donelog init` added to `CLAUDE.md`.
 
+If something is missing, `donelog doctor` checks the whole setup and tells you how to fix each problem.
+
 ### Windows notes
 
 - Use PowerShell or the VS Code terminal. Run the commands one by one.
@@ -73,11 +84,12 @@ You should see `donelog: ... ✓ Connected`. From now on, Claude Code records it
   claude mcp add --scope local donelog -- "C:\path\to\donelog\.venv\Scripts\python.exe" -m donelog mcp
   ```
 
+- Claude Code treats `C:\work` and `c:\work` as different folders. Terminals use `C:`, but VS Code uses `c:`. `donelog init --connect-claude` registers both, so Claude Code finds donelog wherever you start it.
 - To remove the registration: `claude mcp remove donelog`
 
 ## VS Code extension
 
-The [vscode-extension/](vscode-extension/) folder has a VS Code extension that shows the tasks in the sidebar, updates live while Claude Code works, and lets you search, ask, add, complete and export tasks. It uses the `donelog` command above, so install that first.
+The [vscode-extension/](https://github.com/pham2006-ux/donelog/tree/main/vscode-extension/) folder has a VS Code extension that shows the tasks in the sidebar, updates live while Claude Code works, and lets you search, ask, add, complete and export tasks. It uses the `donelog` command above, so install that first.
 It is not on the Marketplace yet. To try it, build and install it from the repository (you need Node.js 20 or later):
 
 ```sh
@@ -87,7 +99,7 @@ npx vsce package --no-dependencies
 code --install-extension donelog-0.1.0.vsix
 ```
 
-See [vscode-extension/README.md](vscode-extension/README.md) for details.
+See the [VS Code extension guide](https://github.com/pham2006-ux/donelog/blob/main/docs/vscode.md) for a step-by-step walkthrough, and [vscode-extension/README.md](https://github.com/pham2006-ux/donelog/blob/main/vscode-extension/README.md) for a summary.
 
 ## Ask in plain words (AI search)
 
@@ -150,23 +162,26 @@ donelog never creates or reads `.env` files.
 | `donelog search WORDS [--status S]` | Search the title, summary, files and tags. Every word must match |
 | `donelog show ID` | Show one task |
 | `donelog done ID` | Mark a task as done |
-| `donelog status ID STATUS` | Change the status to `todo`, `in_progress` or `done` (also back from done) |
+| `donelog status ID... STATUS` | Change the status of one or more tasks to `todo`, `in_progress` or `done` (also back from done). All or nothing |
+| `donelog edit ID` | Change a task's title (`--title`), summary (`-m`), status, files (`-f`, `--no-files`) or tags (`-t`, `--no-tags`). Options you leave out keep their value |
+| `donelog delete ID... [--yes]` | Delete tasks for good. Asks first unless `--yes`. All or nothing; deleted IDs are never reused |
 | `donelog ask "question" [--backend B]` | AI search: answer from the task log |
 | `donelog export [--format md\|json] [-o FILE]` | Export all tasks |
+| `donelog doctor` | Check the setup (project, task log, AI settings, CLAUDE.md, Claude Code connection) and show how to fix problems |
 | `donelog mcp` | Start the MCP server (Claude Code runs this) |
 
 Status is one of `todo`, `in_progress`, `done` (or `all` for filters). IDs look like `T-0001`; `1` also works.
 
 ### JSON output for scripts and editors
 
-Add `--json` to `init`, `add`, `list`, `search`, `show`, `done`, `ask` or `export -o FILE` to get exactly one line of JSON. The VS Code extension uses this.
+Add `--json` to `init`, `add`, `list`, `search`, `show`, `done`, `status`, `edit`, `delete`, `ask`, `doctor` or `export -o FILE` to get exactly one line of JSON. The VS Code extension uses this.
 
 ```json
 {"ok": true, "data": {"count": 1, "truncated": false, "tasks": [{"display_id": "T-0001", "title": "...", "status": "done"}]}}
 {"ok": false, "error": {"code": "not_initialized", "message": "..."}}
 ```
 
-Error codes: `not_initialized`, `not_found`, `invalid`, `config`, `ask_failed`, `database`, `io`. The exit code is 1 when `ok` is false. With `--json`, `init` never asks questions: add `--yes` to update `CLAUDE.md`.
+Error codes: `not_initialized`, `not_found`, `invalid`, `config`, `ask_failed`, `database`, `io`, `conflict`. The exit code is 1 when `ok` is false. With `--json`, `init` never asks questions: add `--yes` to update `CLAUDE.md`. Likewise `delete --json` needs `--yes`. `status` returns `results` with one `{task, changed, before}` per ID (and `task`/`changed` for the first one); `edit` returns `{task, changed, before}`, where `before` is the task as it was (the VS Code extension uses it for Undo); `delete` returns `deleted`, the list of deleted tasks.
 
 ## MCP tools
 
@@ -204,8 +219,8 @@ uv run ruff format .  # format
 
 ## Contributing
 
-Bug reports and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Bug reports and ideas are welcome. See [CONTRIBUTING.md](https://github.com/pham2006-ux/donelog/blob/main/CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](https://github.com/pham2006-ux/donelog/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/pham2006-ux/donelog/blob/main/LICENSE)

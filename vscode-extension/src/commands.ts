@@ -1,110 +1,59 @@
 // What happens when the user runs a donelog command (buttons, menus, palette).
 // Most commands also accept arguments, so tests and other extensions can skip the prompts.
 
+import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
 import * as vscode from "vscode";
 
-import { DonelogError } from "./cli";
 import { type Controller, searchEnvironment } from "./controller";
-import { findCommand } from "./executable";
-import { openTasks, splitKeywords } from "./grouping";
-import { describeError, statusLabels, t } from "./labels";
+import { findCommand, isInside } from "./executable";
+import { resolveTaskFile } from "./files";
+import { splitKeywords } from "./grouping";
+import { t } from "./labels";
+import { TITLE_MAX_LENGTH, titleLength, validateTitle } from "./newTask";
 import type { DetailPanel } from "./panel";
-import type { TaskNode } from "./taskTree";
+import { formatTaskId, guarded, taskIdFrom, taskPickItems } from "./prompts";
 import {
-  STATUSES,
-  type DoneResult,
-  type ExportResult,
-  type InitResult,
-  type Status,
-  type StatusResult,
-  type Task,
-} from "./types";
+  type TaskActionContext,
+  changeStatus,
+  copyTaskIds,
+  deleteTasks,
+  editTask,
+  markDone,
+  moveTasks,
+  redo,
+  undo,
+} from "./taskActions";
+import type { TaskForms } from "./taskForm";
+import type { TreeNode } from "./taskTree";
+import { STATUSES, type DoctorResult, type ExportResult, type InitResult, type Task } from "./types";
 
-export const TITLE_MAX_LENGTH = 60;
+// Kept here too, for the code and tests that import them from this file.
+export { TITLE_MAX_LENGTH, formatTaskId, taskIdFrom, titleLength, validateTitle };
 const UV_INSTALL_GUIDE = "https://docs.astral.sh/uv/getting-started/installation/";
 /** `uv tool install donelog`. The PyPI name must be ours before the extension is published. */
 const INSTALL_ARGS: readonly string[] = ["tool", "install", "donelog"];
 
-const STATUS_ICON_NAMES: Readonly<Record<Status, string>> = {
-  in_progress: "sync",
-  todo: "circle-large-outline",
-  done: "pass-filled",
-};
-
-function showError(error: unknown): void {
-  if (error instanceof DonelogError && error.code === "cancelled") {
-    return;
-  }
-  void vscode.window.showErrorMessage(describeError(error));
+/** `{ keepFocus: true }` comes from a click in the sidebar. */
+function keepsFocus(options: unknown): boolean {
+  return typeof options === "object" && options !== null && (options as { keepFocus?: unknown }).keepFocus === true;
 }
 
-/** Run a command body and turn any error into a message, so nothing fails silently. */
-async function guarded<T>(body: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await body();
-  } catch (error: unknown) {
-    showError(error);
-    return undefined;
-  }
-}
-
-/** A task ID from a tree item, a number, or text such as "T-0001". */
-export function taskIdFrom(arg: unknown): number | undefined {
-  if (typeof arg === "object" && arg !== null && (arg as TaskNode).kind === "task") {
-    return (arg as TaskNode).task.id;
-  }
-  if (typeof arg === "number" && Number.isSafeInteger(arg) && arg > 0) {
-    return arg;
-  }
-  if (typeof arg === "string") {
-    const match = /^\s*(?:t-?)?0*(\d{1,15})\s*$/i.exec(arg);
-    const id = match?.[1] === undefined ? Number.NaN : Number(match[1]);
-    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
-  }
-  return undefined;
-}
-
-/** Characters as Python counts them (an emoji is one, not two). */
-export function titleLength(title: string): number {
-  return [...title.trim()].length;
-}
-
-export function validateTitle(title: string): string | undefined {
-  const length = titleLength(title);
-  if (length === 0) {
-    return t("Enter a title.");
-  }
-  if (length > TITLE_MAX_LENGTH) {
-    return t("The title has {0} characters. Use {1} or fewer.", length, TITLE_MAX_LENGTH);
-  }
-  return undefined;
-}
-
-interface TaskPickItem extends vscode.QuickPickItem {
-  readonly task: Task;
-}
-
-function taskPickItems(tasks: readonly Task[]): TaskPickItem[] {
-  const labels = statusLabels();
-  return tasks.map((task) => ({
-    label: `$(${STATUS_ICON_NAMES[task.status]}) ${task.displayId}  ${task.title}`,
-    description: labels[task.status],
-    detail: task.summary.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() ?? "",
-    task,
-  }));
-}
-
-async function showTask(controller: Controller, panel: DetailPanel, arg: unknown): Promise<Task | undefined> {
+async function showTask(
+  controller: Controller,
+  panel: DetailPanel,
+  arg: unknown,
+  keepFocus = false,
+): Promise<Task | undefined> {
   const id = taskIdFrom(arg);
   if (id === undefined) {
     return undefined;
   }
   return guarded(async () => {
     const task = await controller.show(id);
-    panel.showTask(task);
+    panel.showTask(task, keepFocus);
     return task;
   });
 }
@@ -158,123 +107,94 @@ async function ask(controller: Controller, panel: DetailPanel, arg: unknown): Pr
   await guarded(async () => {
     const answer = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: t("Asking the AI..."), cancellable: true },
-      (_progress, token) => {
+      (progress, token) => {
         const abort = new AbortController();
         token.onCancellationRequested(() => abort.abort());
-        return controller.ask(question.trim(), abort.signal);
+        // Show the seconds so far: an answer often takes 10-30 seconds, and a
+        // spinner alone looks stuck.
+        const started = Date.now();
+        progress.report({ message: askProgressMessage(0) });
+        const timer = setInterval(() => {
+          progress.report({ message: askProgressMessage((Date.now() - started) / 1000) });
+        }, ASK_PROGRESS_INTERVAL_MS);
+        return controller.ask(question.trim(), abort.signal).finally(() => clearInterval(timer));
       },
     );
     panel.showAnswer(question.trim(), answer);
   });
 }
 
-interface StatusPickItem extends vscode.QuickPickItem {
-  readonly status: Status;
+const ASK_PROGRESS_INTERVAL_MS = 1000;
+
+/** "12 s (it usually takes 10-30 s)", shown under "Asking the AI...". */
+export function askProgressMessage(elapsedSeconds: number): string {
+  return t("{0} s (it usually takes 10–30 s)", Math.max(0, Math.floor(elapsedSeconds)));
 }
 
-async function pickStatus(title: string, placeHolder: string, current?: Status): Promise<Status | undefined> {
-  const labels = statusLabels();
-  const items: StatusPickItem[] = STATUSES.map((status) => ({
-    label: `$(${STATUS_ICON_NAMES[status]}) ${labels[status]}`,
-    status,
-    ...(status === current ? { description: t("Current") } : {}),
-  }));
-  const picked = await vscode.window.showQuickPick(items, { title, placeHolder });
-  return picked?.status;
-}
-
-async function addTask(controller: Controller, titleArg: unknown, statusArg: unknown): Promise<Task | undefined> {
-  const title =
-    typeof titleArg === "string"
-      ? titleArg
-      : await vscode.window.showInputBox({
-          title: t("Add Task"),
-          prompt: t("Task title ({0} characters or fewer)", TITLE_MAX_LENGTH),
-          validateInput: validateTitle,
-        });
-  if (title === undefined || validateTitle(title) !== undefined) {
+/**
+ * Without arguments, open the Add Task form (title, status, details, files, tags).
+ * With a title (from tests or other extensions), add the task right away.
+ */
+async function addTask(
+  controller: Controller,
+  forms: TaskForms,
+  titleArg: unknown,
+  statusArg: unknown,
+): Promise<Task | undefined> {
+  if (typeof titleArg !== "string") {
+    forms.showAdd();
     return undefined;
   }
-  const status =
-    STATUSES.find((item) => item === statusArg) ?? (await pickStatus(t("Add Task"), t("Status of the new task")));
-  if (status === undefined) {
+  const title = titleArg;
+  if (validateTitle(title) !== undefined) {
     return undefined;
   }
+  const status = STATUSES.find((item) => item === statusArg) ?? "todo";
   return guarded(async () => {
-    const task = await controller.add(title.trim(), status);
+    const task = await controller.add({ title: title.trim(), status, summary: "", files: [], tags: [] });
     void vscode.window.showInformationMessage(t("Added {0}: {1}", task.displayId, task.title));
     return task;
   });
 }
 
-async function markDone(controller: Controller, arg: unknown): Promise<DoneResult | undefined> {
-  let id = taskIdFrom(arg);
-  if (id === undefined) {
-    const candidates = openTasks(controller.tasks);
-    if (candidates.length === 0) {
-      void vscode.window.showInformationMessage(t("There are no open tasks."));
-      return undefined;
+/** Open a file named in a task. Only files inside the project folder are opened. */
+async function openTaskFile(controller: Controller, arg: unknown): Promise<boolean> {
+  if (typeof arg !== "string") {
+    return false;
+  }
+  const folder = controller.folder()?.uri.fsPath;
+  const root = controller.projectRoot();
+  if (folder === undefined || root === undefined) {
+    void vscode.window.showErrorMessage(t("Open a folder first."));
+    return false;
+  }
+  const outside = (): false => {
+    void vscode.window.showWarningMessage(t("donelog opens only files inside the project folder: {0}", arg));
+    return false;
+  };
+  const full = resolveTaskFile(root, arg);
+  if (full === undefined || !isInside(full, folder, process.platform)) {
+    return outside();
+  }
+  let stat: fs.Stats;
+  try {
+    // A symbolic link or junction inside the project could point anywhere, so
+    // the real location must be inside the project too.
+    if (!isInside(fs.realpathSync(full), fs.realpathSync(root), process.platform)) {
+      return outside();
     }
-    const picked = await vscode.window.showQuickPick(taskPickItems(candidates), {
-      title: t("Mark as Done"),
-      placeHolder: t("Pick the task to mark as done"),
-      matchOnDetail: true,
-    });
-    id = picked?.task.id;
+    stat = fs.statSync(full);
+  } catch {
+    void vscode.window.showInformationMessage(t("{0} was not found. It may have been moved or deleted.", arg));
+    return false;
   }
-  if (id === undefined) {
-    return undefined;
+  const uri = vscode.Uri.file(full);
+  if (stat.isDirectory()) {
+    await vscode.commands.executeCommand("revealInExplorer", uri);
+  } else {
+    await vscode.commands.executeCommand("vscode.open", uri);
   }
-  const taskId = id;
-  return guarded(async () => {
-    const result = await controller.markDone(taskId);
-    const message = result.alreadyDone
-      ? t("{0} is already done.", result.task.displayId)
-      : t("Marked {0} as done: {1}", result.task.displayId, result.task.title);
-    void vscode.window.showInformationMessage(message);
-    return result;
-  });
-}
-
-async function changeStatus(
-  controller: Controller,
-  arg: unknown,
-  statusArg: unknown,
-): Promise<StatusResult | undefined> {
-  let id = taskIdFrom(arg);
-  if (id === undefined) {
-    if (controller.tasks.length === 0) {
-      void vscode.window.showInformationMessage(t("There are no tasks."));
-      return undefined;
-    }
-    const picked = await vscode.window.showQuickPick(taskPickItems(controller.tasks), {
-      title: t("Change Status"),
-      placeHolder: t("Pick the task whose status you want to change"),
-      matchOnDetail: true,
-    });
-    id = picked?.task.id;
-  }
-  if (id === undefined) {
-    return undefined;
-  }
-  const taskId = id;
-  const current = controller.findTask(taskId);
-  const name = current === undefined ? `#${taskId}` : `${current.displayId}  ${current.title}`;
-  const status =
-    STATUSES.find((item) => item === statusArg) ??
-    (await pickStatus(t("Change Status"), t("New status of {0}", name), current?.status));
-  if (status === undefined) {
-    return undefined;
-  }
-  return guarded(async () => {
-    const result = await controller.setStatus(taskId, status);
-    const label = statusLabels()[result.task.status];
-    const message = result.changed
-      ? t("Changed {0} to “{1}”: {2}", result.task.displayId, label, result.task.title)
-      : t("{0} is already “{1}”.", result.task.displayId, label);
-    void vscode.window.showInformationMessage(message);
-    return result;
-  });
+  return true;
 }
 
 function targetPath(arg: unknown): string | undefined {
@@ -324,12 +244,10 @@ function initOptionsFrom(arg: unknown): { addClaudeMd: boolean; connectClaude: b
   return undefined;
 }
 
-function reportInit(result: InitResult): void {
+function reportInit(result: InitResult, readyMessage: string): void {
   const status = result.claude?.status;
   if (status === "registered" || status === "already_registered") {
-    void vscode.window.showInformationMessage(
-      t("donelog is ready. Restart Claude Code so it starts recording your work in this folder."),
-    );
+    void vscode.window.showInformationMessage(readyMessage);
     return;
   }
   const message =
@@ -345,7 +263,7 @@ function reportInit(result: InitResult): void {
   });
 }
 
-async function initialize(controller: Controller, arg: unknown): Promise<InitResult | undefined> {
+async function initialize(controller: Controller, panel: DetailPanel, arg: unknown): Promise<InitResult | undefined> {
   const folder = controller.folder();
   if (folder === undefined) {
     void vscode.window.showErrorMessage(t("Open a folder first."));
@@ -372,14 +290,55 @@ async function initialize(controller: Controller, arg: unknown): Promise<InitRes
     options = { addClaudeMd: choice === withClaudeMd, connectClaude: true };
   }
   const chosen = options;
-  return guarded(async () => {
+  const outcome = await guarded(async () => {
     const result = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: t("Setting up donelog...") },
       () => controller.initialize(chosen),
     );
     if (chosen.connectClaude) {
-      reportInit(result);
+      reportInit(result, t("donelog is ready. Restart Claude Code so it starts recording your work in this folder."));
     }
+    return result;
+  });
+  await recheckIfShown(controller, panel);
+  return outcome;
+}
+
+/**
+ * Register donelog with Claude Code in a folder that is already set up. Unlike
+ * "Start donelog in This Folder", it asks nothing and leaves CLAUDE.md alone.
+ */
+async function connectClaude(controller: Controller, panel: DetailPanel): Promise<InitResult | undefined> {
+  if (controller.folder() === undefined) {
+    void vscode.window.showErrorMessage(t("Open a folder first."));
+    return undefined;
+  }
+  const outcome = await guarded(async () => {
+    const result = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: t("Connecting Claude Code...") },
+      () => controller.initialize({ addClaudeMd: false, connectClaude: true }),
+    );
+    reportInit(result, t("Claude Code is connected. Restart Claude Code so it starts recording your work in this folder."));
+    return result;
+  });
+  await recheckIfShown(controller, panel);
+  return outcome;
+}
+
+/** After a fix from the Setup Check page, check again so the page shows the new state. */
+async function recheckIfShown(controller: Controller, panel: DetailPanel): Promise<void> {
+  if (panel.showsDoctor) {
+    await doctor(controller, panel);
+  }
+}
+
+async function doctor(controller: Controller, panel: DetailPanel): Promise<DoctorResult | undefined> {
+  return guarded(async () => {
+    const result = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: t("Checking the donelog setup...") },
+      () => controller.doctor(),
+    );
+    panel.showDoctor(result);
     return result;
   });
 }
@@ -416,20 +375,38 @@ async function installCli(controller: Controller): Promise<void> {
   }
 }
 
-export function registerCommands(context: vscode.ExtensionContext, controller: Controller, panel: DetailPanel): void {
-  // Options that skip the CLAUDE.md question are only accepted from the tests.
+export function registerCommands(
+  context: vscode.ExtensionContext,
+  controller: Controller,
+  panel: DetailPanel,
+  forms: TaskForms,
+  selection: () => readonly TreeNode[],
+): void {
+  // Options that skip a question (CLAUDE.md, deleting) are only accepted from the tests.
   const testMode = context.extensionMode === vscode.ExtensionMode.Test;
+  const actions: TaskActionContext = { controller, panel, forms, selection };
+  // Menus in a tree that allows several selected items pass (clicked item, selected items).
   const commands: Record<string, (...args: unknown[]) => unknown> = {
     "donelog.refresh": () => controller.refresh(),
-    "donelog.showTask": (arg) => showTask(controller, panel, arg),
+    "donelog.showTask": (arg, options) => showTask(controller, panel, arg, keepsFocus(options)),
     "donelog.search": (arg) => search(controller, panel, arg),
     "donelog.ask": (arg) => ask(controller, panel, arg),
-    "donelog.addTask": (title, status) => addTask(controller, title, status),
-    "donelog.markDone": (arg) => markDone(controller, arg),
-    "donelog.changeStatus": (arg, status) => changeStatus(controller, arg, status),
+    "donelog.addTask": (title, status) => addTask(controller, forms, title, status),
+    "donelog.markDone": (arg, selected) => markDone(actions, arg, selected),
+    "donelog.changeStatus": (arg, second) => changeStatus(actions, arg, second),
+    "donelog.editTask": (arg, selected) => editTask(actions, arg, selected),
+    "donelog.deleteTasks": (arg, second) => deleteTasks(actions, arg, second, testMode),
+    // Not in package.json, so it is not in the Command Palette: drag and drop runs it.
+    "donelog.moveTasks": (ids, status) => moveTasks(actions, ids, status),
+    "donelog.copyId": (arg, selected) => copyTaskIds(actions, arg, selected),
+    "donelog.undo": () => undo(actions),
+    "donelog.redo": () => redo(actions),
+    "donelog.openFile": (arg) => openTaskFile(controller, arg),
     "donelog.exportMarkdown": (arg) => exportMarkdown(controller, arg),
-    "donelog.initialize": (arg) => initialize(controller, testMode ? arg : undefined),
+    "donelog.initialize": (arg) => initialize(controller, panel, testMode ? arg : undefined),
+    "donelog.connectClaude": () => connectClaude(controller, panel),
     "donelog.installCli": () => installCli(controller),
+    "donelog.doctor": () => doctor(controller, panel),
   };
   for (const [id, handler] of Object.entries(commands)) {
     context.subscriptions.push(vscode.commands.registerCommand(id, handler));

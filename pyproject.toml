@@ -1,6 +1,6 @@
 [project]
 name = "donelog"
-version = "0.1.0"
+version = "0.1.1"
 description = "Automatically record what your AI coding agent did as tasks, and search them later."
 readme = "README.md"
 license = "MIT"
@@ -24,6 +24,12 @@ dependencies = [
     "typer>=0.29.3",
     "typing-extensions>=4.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/pham2006-ux/donelog"
+Documentation = "https://github.com/pham2006-ux/donelog/blob/main/docs/cli.md"
+Issues = "https://github.com/pham2006-ux/donelog/issues"
+Changelog = "https://github.com/pham2006-ux/donelog/blob/main/CHANGELOG.md"
 
 [project.scripts]
 donelog = "donelog.cli:run"

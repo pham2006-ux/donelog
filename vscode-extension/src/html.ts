@@ -1,7 +1,7 @@
 // HTML for the detail panel. Task text is written by AI agents, so every
 // value is escaped and the page allows no scripts at all.
 
-import type { Answer, Status, Task, Verdict } from "./types";
+import type { Answer, CheckState, Status, Task, Verdict } from "./types";
 
 export interface TaskLabels {
   readonly status: Readonly<Record<Status, string>>;
@@ -17,6 +17,12 @@ export interface TaskLabels {
   readonly verified: string;
   readonly notChecked: string;
   readonly checkNote: string;
+  readonly markDone: string;
+  readonly changeStatus: string;
+  readonly copyId: string;
+  readonly edit: string;
+  readonly delete: string;
+  readonly openFile: string;
 }
 
 export interface AnswerLabels {
@@ -55,10 +61,29 @@ export function formatLocalTime(iso: string): string {
   );
 }
 
-/** A link that opens a task in the panel (only this command is allowed in the webview). */
+// The commands that links in the panel may run. Each page is allowed only what its
+// own buttons need, so the AI answer page (AI-written text) cannot reach Delete.
+export const TASK_PAGE_COMMANDS = [
+  "donelog.markDone",
+  "donelog.changeStatus",
+  "donelog.editTask",
+  "donelog.copyId",
+  "donelog.deleteTasks",
+  "donelog.openFile",
+] as const;
+export const ANSWER_PAGE_COMMANDS = ["donelog.showTask"] as const;
+export const DOCTOR_PAGE_COMMANDS = ["donelog.doctor", "donelog.initialize", "donelog.connectClaude"] as const;
+export const PANEL_COMMANDS = [...TASK_PAGE_COMMANDS, ...ANSWER_PAGE_COMMANDS, ...DOCTOR_PAGE_COMMANDS] as const;
+
+export type PanelCommand = (typeof PANEL_COMMANDS)[number];
+
+export function commandLink(command: PanelCommand, args: readonly (string | number)[]): string {
+  return `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
+}
+
+/** A link that opens a task in the panel. */
 export function showTaskLink(task: Task): string {
-  const args = encodeURIComponent(JSON.stringify([task.id]));
-  return `command:donelog.showTask?${args}`;
+  return commandLink("donelog.showTask", [task.id]);
 }
 
 const STYLE = `
@@ -82,6 +107,24 @@ const STYLE = `
   ul { padding-left: 20px; margin: 4px 0; }
   code { font-family: var(--vscode-editor-font-family); }
   a { color: var(--vscode-textLink-foreground); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .actions a { padding: 3px 12px; border-radius: 2px; text-decoration: none;
+               color: var(--vscode-button-secondaryForeground);
+               background: var(--vscode-button-secondaryBackground); }
+  .actions a:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  .actions a.primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+  .actions a.primary:hover { background: var(--vscode-button-hoverBackground); }
+  .checks { list-style: none; padding: 0; margin: 12px 0; }
+  .checks > li { display: flex; gap: 10px; padding: 8px 0;
+                 border-bottom: 1px solid var(--vscode-panel-border, transparent); }
+  .mark { font-weight: bold; width: 1.2em; text-align: center; flex: none; }
+  .ok { color: var(--vscode-charts-green); }
+  .warning { color: var(--vscode-charts-yellow); }
+  .error { color: var(--vscode-errorForeground); }
+  .check-title { font-weight: bold; margin-right: 6px; }
+  .detail { margin: 2px 0 0; font-size: 0.92em; }
+  .fix { margin: 4px 0 0; }
+  .checks .actions { margin: 6px 0 0; }
 `;
 
 function page(title: string, body: string): string {
@@ -100,9 +143,29 @@ ${body}
 </html>`;
 }
 
-function codeList(items: readonly string[]): string {
-  const rows = items.map((item) => `<li><code>${escapeHtml(item)}</code></li>`);
+function fileList(files: readonly string[], openLabel: string): string {
+  const rows = files.map(
+    (file) =>
+      `<li><a href="${escapeHtml(commandLink("donelog.openFile", [file]))}" title="${escapeHtml(openLabel)}">` +
+      `<code>${escapeHtml(file)}</code></a></li>`,
+  );
   return `<ul>${rows.join("")}</ul>`;
+}
+
+function actionLink(label: string, href: string, primary = false): string {
+  return `<a${primary ? ' class="primary"' : ""} href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+}
+
+function taskActions(task: Task, labels: TaskLabels): string {
+  const links = [
+    ...(task.status === "done" ? [] : [actionLink(labels.markDone, commandLink("donelog.markDone", [task.id]), true)]),
+    actionLink(labels.changeStatus, commandLink("donelog.changeStatus", [task.id])),
+    actionLink(labels.edit, commandLink("donelog.editTask", [task.id])),
+    actionLink(labels.copyId, commandLink("donelog.copyId", [task.id])),
+    // Deleting always asks first, in a dialog the page cannot answer.
+    actionLink(labels.delete, commandLink("donelog.deleteTasks", [task.id])),
+  ];
+  return `<div class="actions">${links.join("")}</div>`;
 }
 
 export function renderTaskPage(task: Task, labels: TaskLabels): string {
@@ -127,6 +190,7 @@ export function renderTaskPage(task: Task, labels: TaskLabels): string {
   const sections = [
     `<h1><span class="id">${escapeHtml(task.displayId)}</span>${escapeHtml(task.title)}</h1>`,
     `<span class="badge ${task.status}">${escapeHtml(labels.status[task.status])}</span>`,
+    taskActions(task, labels),
     `<table>${rows.join("")}</table>`,
     `<h2>${escapeHtml(labels.summary)}</h2>`,
     summary,
@@ -139,12 +203,85 @@ export function renderTaskPage(task: Task, labels: TaskLabels): string {
     );
   }
   if (task.files.length > 0) {
-    sections.push(`<h2>${escapeHtml(labels.files)}</h2>`, codeList(task.files));
+    sections.push(`<h2>${escapeHtml(labels.files)}</h2>`, fileList(task.files, labels.openFile));
   }
   if (task.tags.length > 0) {
     sections.push(`<h2>${escapeHtml(labels.tags)}</h2>`, `<p>${escapeHtml(task.tags.join(", "))}</p>`);
   }
   return page(`${task.displayId} ${task.title}`, sections.join("\n"));
+}
+
+/** A button under a check: a donelog command, or a web page (opened in the browser). */
+export type DoctorButton =
+  | { readonly label: string; readonly command: PanelCommand }
+  | { readonly label: string; readonly url: string };
+
+/** One check of `donelog doctor`, already translated. */
+export interface DoctorRow {
+  readonly state: CheckState;
+  readonly title: string;
+  readonly headline: string;
+  /** The CLI's own words, shown smaller (they can name files and errors). */
+  readonly detail: string;
+  readonly fix: string;
+  readonly button?: DoctorButton;
+}
+
+export interface DoctorPage {
+  readonly heading: string;
+  readonly summary: string;
+  readonly summaryState: CheckState;
+  readonly version: string;
+  readonly fixLabel: string;
+  readonly checkAgain: string;
+  readonly rows: readonly DoctorRow[];
+}
+
+const CHECK_MARKS: Readonly<Record<CheckState, string>> = { ok: "✓", warning: "!", error: "✗" };
+
+/** Escape the text, and show the parts in `backticks` as code (commands, file names). */
+export function withCode(text: string): string {
+  const parts = text.split("`");
+  if (parts.length % 2 === 0) {
+    return escapeHtml(text); // an unpaired backtick: show the text as it is
+  }
+  return parts.map((part, index) => (index % 2 === 1 ? `<code>${escapeHtml(part)}</code>` : escapeHtml(part))).join("");
+}
+
+function buttonLink(button: DoctorButton): string {
+  const href = "command" in button ? commandLink(button.command, []) : button.url;
+  return `<div class="actions">${actionLink(button.label, href, true)}</div>`;
+}
+
+function doctorRow(row: DoctorRow, fixLabel: string): string {
+  const parts = [
+    `<div><span class="check-title">${escapeHtml(row.title)}</span>${escapeHtml(row.headline)}</div>`,
+  ];
+  if (row.detail.trim() && row.detail !== row.headline) {
+    parts.push(`<p class="detail muted">${withCode(row.detail)}</p>`);
+  }
+  if (row.fix.trim()) {
+    parts.push(`<p class="fix">${escapeHtml(fixLabel)}: ${withCode(row.fix)}</p>`);
+  }
+  if (row.button) {
+    parts.push(buttonLink(row.button));
+  }
+  return (
+    `<li><span class="mark ${row.state}">${CHECK_MARKS[row.state]}</span>` +
+    `<div>${parts.join("")}</div></li>`
+  );
+}
+
+export function renderDoctorPage(view: DoctorPage): string {
+  const sections = [
+    `<h1>${escapeHtml(view.heading)}</h1>`,
+    `<p><span class="mark ${view.summaryState}">${CHECK_MARKS[view.summaryState]}</span> ` +
+      `${escapeHtml(view.summary)}</p>`,
+    `<ul class="checks">${view.rows.map((row) => doctorRow(row, view.fixLabel)).join("")}</ul>`,
+    `<div class="actions">${actionLink(view.checkAgain, commandLink("donelog.doctor", []))}</div>`,
+    `<p class="muted">${escapeHtml(view.version)}</p>`,
+  ];
+  return page(view.heading, sections.join("\n"));
 }
 
 export function renderAnswerPage(question: string, answer: Answer, labels: AnswerLabels): string {

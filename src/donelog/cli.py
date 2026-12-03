@@ -1,6 +1,7 @@
 """Command-line interface for donelog."""
 
 import sqlite3
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from enum import StrEnum
@@ -23,8 +24,15 @@ from donelog.connect import (
     register_with_claude_code,
 )
 from donelog.console import use_utf8_output
+from donelog.doctor import CHECK_TITLES, Check, CheckState, run_checks
 from donelog.export import ExportFormat, render, task_to_dict
-from donelog.formatting import format_task_detail, format_task_line
+from donelog.formatting import (
+    format_counts,
+    format_task_detail,
+    format_task_line,
+    printable,
+    use_color,
+)
 from donelog.models import Source, Status, parse_task_id
 from donelog.output import ErrorCode, Output
 from donelog.project import (
@@ -39,7 +47,15 @@ from donelog.project import (
     has_claude_md_instructions,
     locate_db,
 )
-from donelog.store import TaskNotFoundError, TaskStore, TaskStoreError, TaskValidationError
+from donelog.store import (
+    Change,
+    TaskConflictError,
+    TaskNotFoundError,
+    TaskStore,
+    TaskStoreError,
+    TaskValidationError,
+)
+from donelog.undo import MAX_INPUT_BYTES, RestoreInputError, parse_restore_input
 
 APP_HELP = "Record what your AI coding agent did as tasks, and search them later."
 DEFAULT_LIMIT = 50
@@ -84,6 +100,8 @@ def _store_error_code(error: TaskStoreError) -> ErrorCode:
         return ErrorCode.NOT_FOUND
     if isinstance(error, TaskValidationError):
         return ErrorCode.INVALID
+    if isinstance(error, TaskConflictError):
+        return ErrorCode.CONFLICT
     return ErrorCode.DATABASE
 
 
@@ -114,8 +132,21 @@ def _parse_id(out: Output, text: str) -> int:
         out.fail(str(error), ErrorCode.INVALID)
 
 
+NO_TASKS_YET = (
+    "No tasks yet. Claude Code adds them as it works here, "
+    'or add one yourself: donelog add "Write the README"'
+)
+
+
 def _show_tasks(
-    out: Output, store: TaskStore, query: str, status: Status | None, limit: int
+    out: Output,
+    store: TaskStore,
+    query: str,
+    status: Status | None,
+    limit: int,
+    *,
+    empty_message: str = "No tasks found.",
+    show_counts: bool = False,
 ) -> None:
     tasks = store.search(query, status=status, limit=limit + 1 if limit else None)
     shown = tasks[:limit] if limit else tasks
@@ -128,12 +159,14 @@ def _show_tasks(
         }
     )
     if not shown:
-        out.say("No tasks found.")
+        out.say(empty_message)
         return
     for task in shown:
         out.say(format_task_line(task))
     if truncated:
         out.say(f"(Showing the newest {limit}. Use --limit 0 to show all.)")
+    if show_counts and not out.as_json:
+        out.say(f"\n{format_counts({item: store.count(item) for item in Status})}")
 
 
 def _print_version(value: bool) -> None:
@@ -261,7 +294,7 @@ def add(
             tags=tags or [],
         )
     out.result(task_to_dict(task))
-    out.say(f"Added {task.display_id}: {task.title}")
+    out.say(f"Added {task.display_id}: {printable(task.title)}")
 
 
 @app.command("list")
@@ -272,8 +305,13 @@ def list_command(
 ) -> None:
     """List tasks, newest first."""
     out = Output(as_json)
+    chosen = status.to_status()
     with _open_store(out) as store:
-        _show_tasks(out, store, "", status.to_status(), limit)
+        if chosen is None and store.count() == 0:
+            empty = NO_TASKS_YET
+        else:
+            empty = f"No {chosen.value} tasks." if chosen else "No tasks found."
+        _show_tasks(out, store, "", chosen, limit, empty_message=empty, show_counts=chosen is None)
 
 
 @app.command()
@@ -285,8 +323,11 @@ def search(
 ) -> None:
     """Search tasks by keywords in the title, summary, files and tags."""
     out = Output(as_json)
+    query = " ".join(keywords)
     with _open_store(out) as store:
-        _show_tasks(out, store, " ".join(keywords), status.to_status(), limit)
+        _show_tasks(
+            out, store, query, status.to_status(), limit, empty_message=f'No tasks match "{query}".'
+        )
 
 
 @app.command()
@@ -314,28 +355,148 @@ def done(task_id: TaskIdArgument, as_json: JsonOption = False) -> None:
     if already_done:
         out.say(f"{task.display_id} is already done.")
     else:
-        out.say(f"Marked {task.display_id} as done: {task.title}")
+        out.say(f"Marked {task.display_id} as done: {printable(task.title)}")
+
+
+TaskIdsArgument = Annotated[
+    list[str], typer.Argument(metavar="ID", help="Task IDs, e.g. T-0001 2 3.")
+]
 
 
 @app.command("status")
 def status_command(
-    task_id: TaskIdArgument,
+    task_ids: Annotated[list[str], typer.Argument(metavar="ID", help="One or more task IDs.")],
     new_status: Annotated[Status, typer.Argument(metavar="STATUS", help="New status.")],
     as_json: JsonOption = False,
 ) -> None:
-    """Change the status of a task (todo, in_progress or done)."""
+    """Change the status of one or more tasks (todo, in_progress or done).
+
+    With several IDs, either all of them change or, if one is missing, none.
+    """
+    out = Output(as_json)
+    parsed = [_parse_id(out, task_id) for task_id in task_ids]
+    with _open_store(out) as store:
+        results = store.set_status_many(parsed, new_status)
+    first = results[0]
+    out.result(
+        {
+            # "task" and "changed" repeat the first result, for scripts written for one ID.
+            "task": task_to_dict(first.task),
+            "changed": first.changed,
+            # "before" is each task as it was, so that an editor can undo the change.
+            "results": [_change_to_dict(result) for result in results],
+        }
+    )
+    for result in results:
+        task = result.task
+        if result.changed:
+            out.say(f"Changed {task.display_id} to {task.status.value}: {printable(task.title)}")
+        else:
+            out.say(f"{task.display_id} is already {task.status.value}.")
+
+
+def _change_to_dict(change: Change) -> dict[str, object]:
+    return {
+        "task": task_to_dict(change.task),
+        "changed": change.changed,
+        "before": task_to_dict(change.before),
+    }
+
+
+@app.command()
+def edit(
+    task_id: TaskIdArgument,
+    title: Annotated[str | None, typer.Option("--title", help="New title.")] = None,
+    summary: Annotated[
+        str | None, typer.Option("--summary", "-m", help="New summary (replaces the old one).")
+    ] = None,
+    status: Annotated[Status | None, typer.Option("--status", help="New status.")] = None,
+    files: Annotated[
+        list[str] | None,
+        typer.Option("--file", "-f", help="File (repeatable). Replaces the old files."),
+    ] = None,
+    no_files: Annotated[bool, typer.Option("--no-files", help="Remove all files.")] = False,
+    tags: Annotated[
+        list[str] | None,
+        typer.Option("--tag", "-t", help="Tag (repeatable). Replaces the old tags."),
+    ] = None,
+    no_tags: Annotated[bool, typer.Option("--no-tags", help="Remove all tags.")] = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Edit a task. Only the options you give change; the rest stays as it is."""
     out = Output(as_json)
     parsed = _parse_id(out, task_id)
+    if files and no_files:
+        out.fail("Use either --file or --no-files, not both.", ErrorCode.INVALID)
+    if tags and no_tags:
+        out.fail("Use either --tag or --no-tags, not both.", ErrorCode.INVALID)
     with _open_store(out) as store:
-        task = store.get(parsed)
-        changed = task.status is not new_status
-        if changed:
-            task = store.update(parsed, status=new_status)
-    out.result({"task": task_to_dict(task), "changed": changed})
-    if changed:
-        out.say(f"Changed {task.display_id} to {task.status.value}: {task.title}")
+        change = store.edit(
+            parsed,
+            title=title,
+            status=status,
+            summary=summary,
+            files=[] if no_files else files,
+            tags=[] if no_tags else tags,
+        )
+    task = change.task
+    out.result(_change_to_dict(change))
+    if change.changed:
+        out.say(f"Edited {task.display_id}: {printable(task.title)}")
     else:
-        out.say(f"{task.display_id} is already {task.status.value}.")
+        out.say(f"{task.display_id} is unchanged.")
+
+
+@app.command()
+def delete(
+    task_ids: TaskIdsArgument,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Delete without asking.")] = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Delete tasks for good. Either all of them are deleted or, if one is missing, none."""
+    out = Output(as_json)
+    parsed = list(dict.fromkeys(_parse_id(out, task_id) for task_id in task_ids))
+    if as_json and not yes:
+        out.fail("Add --yes to delete with --json (JSON mode never asks).", ErrorCode.INVALID)
+    with _open_store(out) as store:
+        tasks = [store.get(task_id) for task_id in parsed]
+        if not yes:
+            for task in tasks:
+                out.say(f"  {task.display_id}  {printable(task.title)}")
+            count = f"{len(tasks)} task" + ("s" if len(tasks) != 1 else "")
+            if not typer.confirm(f"Delete {count}? This cannot be undone.", default=False):
+                out.say("Nothing was deleted.")
+                raise typer.Exit(code=1)
+        deleted = store.delete_many(parsed)
+    out.result({"deleted": [task_to_dict(task) for task in deleted]})
+    for task in deleted:
+        out.say(f"Deleted {task.display_id}: {printable(task.title)}")
+
+
+# Hidden from --help: editors use it for Undo and Redo, people do not type it.
+@app.command(hidden=True)
+def restore(as_json: JsonOption = False) -> None:
+    """Put tasks back exactly as given (the editor's Undo and Redo).
+
+    Reads {"changes": [{"id": 3, "expected": TASK or null, "task": TASK or null}]}
+    from standard input, as UTF-8. "expected" is how the task must look now and
+    "task" is what to write (null deletes it). Nothing changes when one task does
+    not look like "expected" any more.
+    """
+    out = Output(as_json)
+    data = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
+    if len(data) > MAX_INPUT_BYTES:
+        out.fail(
+            f"The input is larger than {MAX_INPUT_BYTES // (1024 * 1024)} MB.", ErrorCode.INVALID
+        )
+    try:
+        items = parse_restore_input(data.decode("utf-8"))
+    except (RestoreInputError, UnicodeDecodeError) as error:
+        out.fail(str(error), ErrorCode.INVALID)
+    with _open_store(out) as store:
+        store.restore(items)
+    out.result({"restored": len(items)})
+    out.say(f"Put back {len(items)} task(s).")
 
 
 @app.command()
@@ -386,7 +547,7 @@ def _answer_to_dict(answer: Answer) -> dict[str, object]:
 def _print_answer(out: Output, answer: Answer) -> None:
     out.say(f"Answer: {answer.verdict.label}")
     if answer.explanation:
-        out.say(answer.explanation)
+        out.say(printable(answer.explanation, multiline=True))
     out.say("")
     if answer.tasks:
         out.say("Evidence:")
@@ -425,13 +586,71 @@ def ask(
 
     chosen = backend or config.ask_backend
     if tasks:
-        out.say(f"Asking {_BACKEND_NAMES[chosen]}...", err=True)
+        out.say(f"Asking {_BACKEND_NAMES[chosen]}... (this usually takes 10-30 seconds)", err=True)
     try:
         answer = answer_question(" ".join(question), tasks, make_backend(config, chosen))
     except AskError as error:
         out.fail(str(error), ErrorCode.ASK_FAILED)
     out.result(_answer_to_dict(answer))
     _print_answer(out, answer)
+
+
+_CHECK_MARKS = {
+    CheckState.OK: ("✓", "green"),
+    CheckState.WARNING: ("!", "yellow"),
+    CheckState.ERROR: ("✗", "red"),
+}
+_CHECK_TITLE_WIDTH = max(len(title) for title in CHECK_TITLES.values())
+
+
+def _format_check(check: Check) -> str:
+    mark, color = _CHECK_MARKS[check.state]
+    if use_color():
+        mark = typer.style(mark, fg=color, bold=True)
+    title = CHECK_TITLES.get(check.id, check.id).ljust(_CHECK_TITLE_WIDTH)
+    lines = [f"{mark} {title}  {check.message}"]
+    if check.fix:
+        lines.append(f"{' ' * (_CHECK_TITLE_WIDTH + 4)}→ {check.fix}")
+    return "\n".join(lines)
+
+
+def _doctor_summary(errors: int, warnings: int) -> str:
+    if errors:
+        noun = "problem" if errors == 1 else "problems"
+        return f"{errors} {noun} found. Fix the ✗ items first, then run `donelog doctor` again."
+    if warnings:
+        noun = "warning" if warnings == 1 else "warnings"
+        return f"donelog works, with {warnings} {noun} above."
+    return "Everything looks good."
+
+
+@app.command()
+def doctor(as_json: JsonOption = False) -> None:
+    """Check the setup: the task log, CLAUDE.md and the connection to Claude Code.
+
+    Exits with 1 when a check found a problem (not for warnings). With --json the
+    exit code is 0 and the problems are in the result.
+    """
+    out = Output(as_json)
+    # sys.version instead of platform.python_version(): importing platform takes 30 ms.
+    out.say(f"donelog {__version__}, Python {sys.version.split()[0]}")
+    out.say("Checking... (asking Claude Code takes a few seconds)\n", err=True)
+    checks = run_checks(Path.cwd())
+    errors = sum(check.state is CheckState.ERROR for check in checks)
+    warnings = sum(check.state is CheckState.WARNING for check in checks)
+    out.result(
+        {
+            "version": __version__,
+            "errors": errors,
+            "warnings": warnings,
+            "checks": [check.to_dict() for check in checks],
+        }
+    )
+    for check in checks:
+        out.say(_format_check(check))
+    out.say(f"\n{_doctor_summary(errors, warnings)}")
+    if errors and not as_json:
+        raise typer.Exit(code=1)
 
 
 @app.command()

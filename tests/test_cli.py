@@ -74,9 +74,29 @@ def test_list_shows_newest_first_with_one_line_per_task(initialized: Path, cli: 
 
     lines = cli("list").output.strip().splitlines()
 
-    assert len(lines) == 2
+    assert len(lines) == 4  # two tasks, a blank line and the counts
     assert lines[0].startswith("T-0002")
     assert lines[1].startswith("T-0001")
+    assert lines[3] == "2 tasks: 0 in_progress, 2 todo, 0 done"
+
+
+def test_list_counts_all_tasks_even_when_some_are_hidden(initialized: Path, cli: InvokeCli) -> None:
+    for number in range(3):
+        cli("add", f"task {number}")
+    cli("add", "finished", "--status", "done")
+
+    output = cli("list", "--limit", "1").output
+
+    assert "4 tasks: 0 in_progress, 3 todo, 1 done" in output
+
+
+def test_list_with_a_status_filter_has_no_counts_line(initialized: Path, cli: InvokeCli) -> None:
+    cli("add", "open task")
+
+    output = cli("list", "--status", "todo").output
+
+    assert "tasks:" not in output
+    assert cli("list", "--status", "done").output.strip() == "No done tasks."
 
 
 def test_list_filters_by_status(initialized: Path, cli: InvokeCli) -> None:
@@ -110,7 +130,8 @@ def test_list_with_no_tasks_says_so(initialized: Path, cli: InvokeCli) -> None:
     result = cli("list")
 
     assert result.exit_code == 0
-    assert "No tasks found." in result.output
+    assert "No tasks yet." in result.output
+    assert 'donelog add "' in result.output
 
 
 def test_add_rejects_too_long_title(initialized: Path, cli: InvokeCli) -> None:

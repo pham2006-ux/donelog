@@ -10,13 +10,20 @@
 - 記録したタスクは、あとからキーワードや状態で探せます。「認証」のような2文字の日本語でも見つかります。
 - 「ログイン機能って終わった？」のように普通の言葉で質問すると、実在するタスクのIDを根拠にして答えます。
 
+## ガイド
+
+| ガイド | 内容 |
+| --- | --- |
+| [CLI ガイド](docs/cli.ja.md)（[English](docs/cli.md)） | ターミナルで donelog を使う手順 |
+| [VS Code 拡張機能ガイド](docs/vscode.ja.md)（[English](docs/vscode.md)） | VS Code・Cursor のサイドバーで donelog を使う手順 |
+
 ## インストール
 
 [uv](https://docs.astral.sh/uv/) と Python 3.11 以上が必要です。まだ PyPI には公開していないので、リポジトリからインストールします。
 
 ```powershell
-git clone https://github.com/pham2006-ux/tasklog_forEasyDevelop.git
-cd tasklog_forEasyDevelop
+git clone https://github.com/pham2006-ux/donelog.git
+cd donelog
 uv tool install .
 ```
 
@@ -39,6 +46,8 @@ donelog list                      # 新しい順に一覧を出す
 donelog search 認証               # キーワードで探す
 donelog done T-0001               # 完了にする
 donelog status T-0001 todo        # 状態を変える(todo / in_progress / done)
+donelog edit T-0001 --title "README を書く(英語)"   # 中身を書き直す
+donelog delete T-0001             # 削除する(確認あり。元に戻せない)
 ```
 
 ## Claude Code に登録する
@@ -64,6 +73,8 @@ claude mcp list
 
 `donelog: ... ✓ Connected` と出れば成功です。これ以降、Claude Code は `CLAUDE.md` の指示に従って、`add_task` と `update_task` で作業を記録します。
 
+うまくいかないときは `donelog doctor` を実行してください。設定を全部確かめて、問題ごとに直し方を表示します。
+
 ### Windows での注意
 
 - PowerShell か VS Code のターミナルを使い、コマンドは1つずつ実行してください。
@@ -73,6 +84,7 @@ claude mcp list
   claude mcp add --scope local donelog -- "C:\path\to\donelog\.venv\Scripts\python.exe" -m donelog mcp
   ```
 
+- Claude Code は、`C:\work` と `c:\work` を別のフォルダとして扱います。ターミナルは大文字の `C:`、VS Code は小文字の `c:` を使います。`donelog init --connect-claude` は両方に登録するので、どちらから Claude Code を起動しても donelog が見つかります。
 - 登録を消すとき：`claude mcp remove donelog`
 
 ## VS Code 拡張機能
@@ -87,7 +99,7 @@ npx vsce package --no-dependencies
 code --install-extension donelog-0.1.0.vsix
 ```
 
-くわしくは [vscode-extension/README.md](vscode-extension/README.md) を見てください。
+手順は [VS Code 拡張機能ガイド](docs/vscode.ja.md) に、要点は [vscode-extension/README.md](vscode-extension/README.md) にまとめています。
 
 ## 普通の言葉で質問する（AI検索）
 
@@ -150,23 +162,26 @@ donelog は `.env` ファイルを作ることも、読むこともありませ�
 | `donelog search 語 [--status S]` | タイトル・要約・ファイル名・タグから探す。すべての語を含むものが出る |
 | `donelog show ID` | 1件の詳細を出す |
 | `donelog done ID` | 完了にする |
-| `donelog status ID 状態` | 状態を `todo`(未着手)・`in_progress`(作業中)・`done`(完了)に変える。完了から戻すこともできる |
+| `donelog status ID... 状態` | 状態を `todo`(未着手)・`in_progress`(作業中)・`done`(完了)に変える。完了から戻すこともできる。ID は何個でも書ける(全部変わるか、何も変わらないかのどちらか) |
+| `donelog edit ID` | タイトル(`--title`)・要約(`-m`)・状態・ファイル(`-f`、`--no-files`)・タグ(`-t`、`--no-tags`)を書き直す。書かなかった項目は今のまま |
+| `donelog delete ID... [--yes]` | タスクを削除する。`--yes` がなければ確認する。元に戻せない。消した ID は使い回さない |
 | `donelog ask "質問" [--backend B]` | AI検索。タスクログをもとに答える |
 | `donelog export [--format md\|json] [-o ファイル]` | 全タスクを書き出す |
+| `donelog doctor` | 設定（プロジェクト・記録・AIの設定・CLAUDE.md・Claude Code との接続）を確かめ、問題の直し方を出す |
 | `donelog mcp` | MCP サーバーを起動する（Claude Code が使う） |
 
 状態は `todo`（未着手）・`in_progress`（作業中）・`done`（完了）のどれかです。絞り込みでは `all`（すべて）も使えます。IDは `T-0001` の形ですが、`1` だけでも通じます。
 
 ### プログラムやエディタ向けの JSON 出力
 
-`init`・`add`・`list`・`search`・`show`・`done`・`ask`・`export -o ファイル` に `--json` を付けると、結果を JSON 1行で出します。VS Code 拡張はこの出力を読んでいます。
+`init`・`add`・`list`・`search`・`show`・`done`・`status`・`edit`・`delete`・`ask`・`doctor`・`export -o ファイル` に `--json` を付けると、結果を JSON 1行で出します。VS Code 拡張はこの出力を読んでいます。
 
 ```json
 {"ok": true, "data": {"count": 1, "truncated": false, "tasks": [{"display_id": "T-0001", "title": "...", "status": "done"}]}}
 {"ok": false, "error": {"code": "not_initialized", "message": "..."}}
 ```
 
-エラーの種類は `not_initialized`（未初期化）・`not_found`（見つからない）・`invalid`（入力が不正）・`config`（設定ファイルの誤り）・`ask_failed`（AI検索の失敗）・`database`（データベースの誤り）・`io`（ファイルの読み書きの失敗）です。`ok` が false のとき、終了コードは 1 になります。`--json` を付けた `init` は質問をしません。`CLAUDE.md` に追記するときは `--yes` も付けてください。
+エラーの種類は `not_initialized`（未初期化）・`not_found`（見つからない）・`invalid`（入力が不正）・`config`（設定ファイルの誤り）・`ask_failed`（AI検索の失敗）・`database`（データベースの誤り）・`io`（ファイルの読み書きの失敗）・`conflict`（元に戻す前にタスクが変わっていた）です。`ok` が false のとき、終了コードは 1 になります。`--json` を付けた `init` は質問をしません。`CLAUDE.md` に追記するときは `--yes` も付けてください。同じ理由で、`delete --json` には `--yes` が必要です。`status` は ID ごとの `{task, changed, before}` を `results` に入れて返します(1件目は `task`・`changed` にも入ります)。`before` は変える前のタスクで、VS Code 拡張機能の「元に戻す」が使います。`edit` は `{task, changed, before}`、`delete` は消したタスクの一覧 `deleted` を返します。
 
 ## MCP の道具
 

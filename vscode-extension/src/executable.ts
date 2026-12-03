@@ -39,7 +39,8 @@ export function isInside(folder: string, parent: string, platform: NodeJS.Platfo
     return platform === "win32" ? resolved.toLowerCase() : resolved;
   };
   const relative = paths.relative(normalize(parent), normalize(folder));
-  return relative === "" || (!relative.startsWith("..") && !paths.isAbsolute(relative));
+  const goesUp = relative === ".." || relative.startsWith(`..${paths.sep}`); // not "..name"
+  return relative === "" || (!goesUp && !paths.isAbsolute(relative));
 }
 
 function searchFolders(env: SearchEnvironment): readonly string[] {

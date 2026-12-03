@@ -9,6 +9,7 @@ import pytest
 
 from donelog.connect import (
     ConnectStatus,
+    claude_project_dirs,
     format_command,
     mcp_server_args,
     register_command,
@@ -82,7 +83,12 @@ def test_register_runs_claude_in_the_project_folder(tmp_path: Path) -> None:
     runner = FakeRunner()
 
     result = register_with_claude_code(
-        tmp_path, SERVER_ARGS, runner=runner, finder=found("/usr/bin/claude"), env={}
+        tmp_path,
+        SERVER_ARGS,
+        runner=runner,
+        finder=found("/usr/bin/claude"),
+        env={},
+        windows=False,
     )
 
     assert result.status is ConnectStatus.REGISTERED
@@ -90,6 +96,114 @@ def test_register_runs_claude_in_the_project_folder(tmp_path: Path) -> None:
     assert call["command"] == ["/usr/bin/claude", *register_command(SERVER_ARGS)]
     assert call["cwd"] == tmp_path
     assert call["timeout"] > 0
+
+
+class SequenceRunner(FakeRunner):
+    """Gives a different result on each call."""
+
+    def __init__(self, *results: tuple[int, str]) -> None:
+        super().__init__()
+        self.results = list(results)
+
+    def __call__(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        self.calls.append({"command": command, **kwargs})
+        returncode, stderr = self.results.pop(0)
+        return subprocess.CompletedProcess(command, returncode, "", stderr)
+
+
+ALREADY = (1, "MCP server donelog already exists in local config")
+
+
+def test_windows_drive_letters_are_two_folders_for_claude_code() -> None:
+    upper, lower = Path("C:/work/app"), Path("c:/work/app")
+
+    assert [str(p) for p in claude_project_dirs(upper, windows=True)] == [str(upper), str(lower)]
+    assert [str(p) for p in claude_project_dirs(lower, windows=True)] == [str(upper), str(lower)]
+    assert claude_project_dirs(upper, windows=False) == [upper]
+    assert claude_project_dirs(Path("/work/app"), windows=True) == [Path("/work/app")]
+
+
+def test_register_on_windows_covers_both_drive_letter_spellings() -> None:
+    runner = FakeRunner()
+
+    result = register_with_claude_code(
+        Path("c:/work/app"),
+        SERVER_ARGS,
+        runner=runner,
+        finder=found("C:/bin/claude.exe"),
+        env={},
+        windows=True,
+    )
+
+    assert result.status is ConnectStatus.REGISTERED
+    assert [str(call["cwd"]) for call in runner.calls] == [
+        str(Path("C:/work/app")),
+        str(Path("c:/work/app")),
+    ]
+
+
+def test_register_on_windows_adds_the_missing_spelling() -> None:
+    runner = SequenceRunner(ALREADY, (0, ""))
+
+    result = register_with_claude_code(
+        Path("C:/work/app"),
+        SERVER_ARGS,
+        runner=runner,
+        finder=found("claude"),
+        env={},
+        windows=True,
+    )
+
+    assert result.status is ConnectStatus.REGISTERED
+
+
+def test_register_on_windows_is_already_done_only_when_both_exist() -> None:
+    runner = SequenceRunner(ALREADY, ALREADY)
+
+    result = register_with_claude_code(
+        Path("C:/work/app"),
+        SERVER_ARGS,
+        runner=runner,
+        finder=found("claude"),
+        env={},
+        windows=True,
+    )
+
+    assert result.status is ConnectStatus.ALREADY_REGISTERED
+
+
+def test_register_on_windows_reports_a_failure_of_either_spelling() -> None:
+    runner = SequenceRunner((0, ""), (1, "Invalid scope"))
+
+    result = register_with_claude_code(
+        Path("C:/work/app"),
+        SERVER_ARGS,
+        runner=runner,
+        finder=found("claude"),
+        env={},
+        windows=True,
+    )
+
+    assert result.status is ConnectStatus.FAILED
+    assert "Invalid scope" in result.message
+    assert f'for "{Path("c:/work/app")}"' in result.message
+    assert "the other spelling of this folder worked" in result.message
+
+
+def test_register_on_windows_reports_a_plain_failure_when_both_fail() -> None:
+    runner = SequenceRunner((1, "Invalid scope"), (1, "Invalid scope"))
+
+    result = register_with_claude_code(
+        Path("C:/work/app"),
+        SERVER_ARGS,
+        runner=runner,
+        finder=found("claude"),
+        env={},
+        windows=True,
+    )
+
+    assert result.status is ConnectStatus.FAILED
+    assert "other spelling" not in result.message
 
 
 def test_register_when_claude_is_missing(tmp_path: Path) -> None:

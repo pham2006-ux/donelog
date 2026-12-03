@@ -25,6 +25,8 @@ class ErrorCode(StrEnum):
     ASK_FAILED = "ask_failed"
     DATABASE = "database"
     IO = "io"
+    # `restore`: a task changed after the step that Undo or Redo would put back.
+    CONFLICT = "conflict"
 
 
 @dataclass(frozen=True)

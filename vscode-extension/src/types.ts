@@ -45,6 +45,8 @@ export interface StatusResult {
   readonly task: Task;
   /** False when the task already had that status. */
   readonly changed: boolean;
+  /** The task as it was before, for Undo. Null from older CLIs, which do not send it. */
+  readonly before: Task | null;
 }
 
 export interface ExportResult {
@@ -178,14 +180,61 @@ export function parseAnswer(value: unknown): Answer {
   };
 }
 
-export function parseDoneResult(value: unknown): DoneResult {
-  const data = object(value, "result");
-  return { task: parseTask(data["task"]), alreadyDone: boolean(data, "already_done") };
-}
-
+/** The answer of `donelog status` and `donelog edit`: the task, whether it changed, and how it was. */
 export function parseStatusResult(value: unknown): StatusResult {
   const data = object(value, "result");
-  return { task: parseTask(data["task"]), changed: boolean(data, "changed") };
+  const before = data["before"];
+  return {
+    task: parseTask(data["task"]),
+    changed: boolean(data, "changed"),
+    before: before === undefined || before === null ? null : parseTask(before),
+  };
+}
+
+/** `donelog restore`: how many tasks were put back. */
+export function parseRestoreResult(value: unknown): number {
+  return integer(object(value, "result"), "restored");
+}
+
+/**
+ * A task in the JSON shape that the CLI prints (the reverse of parseTask), so
+ * that `donelog restore` can write it back exactly as it was.
+ */
+export function taskToJson(task: Task): Record<string, unknown> {
+  return {
+    id: task.id,
+    display_id: task.displayId,
+    title: task.title,
+    summary: task.summary,
+    status: task.status,
+    source: task.source,
+    agent: task.agent,
+    files: [...task.files],
+    tags: [...task.tags],
+    created_at: task.createdAt,
+    updated_at: task.updatedAt,
+    completed_at: task.completedAt,
+    verified_at: task.verifiedAt,
+    checked_at: task.checkedAt,
+    check_note: task.checkNote,
+  };
+}
+
+/**
+ * `donelog status` with several IDs: one result per task. Older CLIs take one ID
+ * and send no "results", so their answer becomes a list of one.
+ */
+export function parseStatusResults(value: unknown): readonly StatusResult[] {
+  const data = object(value, "result");
+  if (data["results"] === undefined) {
+    return [parseStatusResult(data)];
+  }
+  return array(data, "results").map(parseStatusResult);
+}
+
+/** `donelog delete`: the tasks that were deleted. */
+export function parseDeleteResult(value: unknown): readonly Task[] {
+  return array(object(value, "result"), "deleted").map(parseTask);
 }
 
 export function parseExportResult(value: unknown): ExportResult {
@@ -206,5 +255,47 @@ export function parseInitResult(value: unknown): InitResult {
             status: oneOf(object(claude, "claude"), "status", CLAUDE_STATUSES),
             message: string(object(claude, "claude"), "message"),
           },
+  };
+}
+
+export type CheckState = "ok" | "warning" | "error";
+const CHECK_STATES: readonly CheckState[] = ["ok", "warning", "error"];
+export type DoctorAction = "init" | "connect" | "install_claude" | "";
+const DOCTOR_ACTIONS: readonly DoctorAction[] = ["init", "connect", "install_claude"];
+
+/** One line of `donelog doctor`: what was checked, what was found, how to fix it. */
+export interface DoctorCheck {
+  /** project, database, config, api, claude_md, claude or connection (newer CLIs may add more). */
+  readonly id: string;
+  readonly state: CheckState;
+  readonly message: string;
+  readonly fix: string;
+  /** A button the editor can offer. Unknown values (from a newer CLI) become "". */
+  readonly action: DoctorAction;
+}
+
+export interface DoctorResult {
+  readonly version: string;
+  readonly errors: number;
+  readonly warnings: number;
+  readonly checks: readonly DoctorCheck[];
+}
+
+export function parseDoctorResult(value: unknown): DoctorResult {
+  const data = object(value, "result");
+  return {
+    version: string(data, "version"),
+    errors: integer(data, "errors"),
+    warnings: integer(data, "warnings"),
+    checks: array(data, "checks").map((item) => {
+      const check = object(item, "check");
+      return {
+        id: string(check, "id"),
+        state: oneOf(check, "state", CHECK_STATES),
+        message: string(check, "message"),
+        fix: string(check, "fix"),
+        action: DOCTOR_ACTIONS.find((action) => action === check["action"]) ?? "",
+      };
+    }),
   };
 }

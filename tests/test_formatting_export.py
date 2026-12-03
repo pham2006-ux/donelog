@@ -1,14 +1,50 @@
 import json
 
+import click
+import pytest
+from conftest import InvokeCli
+
 from donelog.export import ExportFormat, render
 from donelog.formatting import (
     TITLE_COLUMN_WIDTH,
     display_width,
     fit_to_width,
+    format_counts,
     format_task_detail,
     format_task_line,
+    printable,
 )
 from donelog.models import Source, Status, Task
+
+ANSI_START = "\x1b["
+
+
+def test_printable_removes_terminal_control_sequences() -> None:
+    assert printable("a\x1b[2Jb\x1b]0;evil title\x07c\x1b[31md\x00e") == "abcde"
+    assert printable("line one\nline two\tend") == "line one line two end"
+    assert printable("line one\nline two", multiline=True) == "line one\nline two"
+    assert printable("ログイン\x7f機能\x9b") == "ログイン機能"
+
+
+def test_task_text_from_an_agent_cannot_control_the_terminal() -> None:
+    task = make_task(
+        title="Login\x1b]0;pwned\x07",
+        summary="- ok\x1b[2J\n- next",
+        files=("src/\x1b[8mhidden.py",),
+        check_note="note\x1b[1A",
+        checked_at="2026-12-01T02:00:00+00:00",
+    )
+
+    for text in (format_task_line(task), format_task_detail(task)):
+        assert "\x1b" not in text
+        assert "\x07" not in text
+    assert "- ok\n- next" in format_task_detail(task)
+
+
+@pytest.fixture(autouse=True)
+def plain_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compare plain text here; the color tests below turn colors back on."""
+    monkeypatch.setenv("NO_COLOR", "1")
 
 
 def make_task(**overrides: object) -> Task:
@@ -56,6 +92,37 @@ def test_task_detail_lists_every_field() -> None:
     for expected in ["T-0003", "ログイン機能", "done", "ai (claude-code)", "src/auth.py", "auth"]:
         assert expected in detail
     assert "- 認証を追加" in detail
+
+
+def test_status_is_colored_unless_no_color_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert ANSI_START not in format_task_line(make_task())
+
+    monkeypatch.delenv("NO_COLOR")
+    colored = format_task_line(make_task())
+    assert ANSI_START in colored
+    assert click.unstyle(colored) == format_task_line_plain(make_task())
+
+
+def format_task_line_plain(task: Task) -> str:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("NO_COLOR", "1")
+        return format_task_line(task)
+
+
+def test_cli_output_has_no_colors_when_it_is_not_a_terminal(
+    initialized: object, cli: InvokeCli, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NO_COLOR")
+    assert cli("add", "Piped").exit_code == 0
+    result = cli("list")
+    assert "Piped" in result.output
+    assert ANSI_START not in result.output
+
+
+def test_counts_line_lists_every_status_in_sidebar_order() -> None:
+    counts = {Status.DONE: 2, Status.TODO: 1}
+    assert format_counts(counts) == "3 tasks: 0 in_progress, 1 todo, 2 done"
+    assert format_counts({Status.TODO: 1}) == "1 task: 0 in_progress, 1 todo, 0 done"
 
 
 def test_markdown_export_is_stable_and_uses_utc() -> None:

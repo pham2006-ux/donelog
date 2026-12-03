@@ -5,7 +5,7 @@ Issues may be written in English or Japanese (日本語でも大丈夫です).
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/pham2006-ux/tasklog_forEasyDevelop/issues) and include:
+Open an [issue](https://github.com/pham2006-ux/donelog/issues) and include:
 
 1. **What you did**: the exact command, for example `donelog search 認証`.
 2. **What you expected** to happen.

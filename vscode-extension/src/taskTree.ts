@@ -49,6 +49,62 @@ export function taskDescription(task: Task, verifiedLabel: string): string {
   return task.verifiedAt ? `${verifiedLabel} · ${time}` : time;
 }
 
+/** The tree's own drag data. VS Code also uses this name for drags inside the tree. */
+export const TASK_DRAG_MIME = "application/vnd.code.tree.donelog.tasks";
+
+function isTaskNode(value: unknown): value is TaskNode {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as TaskNode).kind === "task" &&
+    typeof (value as TaskNode).task?.id === "number"
+  );
+}
+
+/** Where dropped tasks go: the status of the group, or of the task, they were dropped on. */
+export function dropStatus(target: TreeNode | undefined): Status | undefined {
+  if (target === undefined) {
+    return undefined; // the empty space under the tree
+  }
+  return target.kind === "group" ? target.status : target.task.status;
+}
+
+/** The IDs of the dragged tasks that really change: groups and tasks already there are left out. */
+export function idsToMove(dragged: readonly unknown[], status: Status): number[] {
+  const ids = dragged.filter(isTaskNode).filter((node) => node.task.status !== status).map((node) => node.task.id);
+  return [...new Set(ids)];
+}
+
+/**
+ * Drag tasks onto a status group (or onto a task in it) to give them that status,
+ * like moving files between folders.
+ */
+export class TaskDragAndDrop implements vscode.TreeDragAndDropController<TreeNode> {
+  readonly dragMimeTypes = [TASK_DRAG_MIME];
+  readonly dropMimeTypes = [TASK_DRAG_MIME];
+
+  constructor(private readonly move: (ids: readonly number[], status: Status) => Thenable<unknown>) {}
+
+  handleDrag(source: readonly TreeNode[], data: vscode.DataTransfer): void {
+    const tasks = source.filter(isTaskNode);
+    if (tasks.length > 0) {
+      data.set(TASK_DRAG_MIME, new vscode.DataTransferItem(tasks));
+    }
+  }
+
+  async handleDrop(target: TreeNode | undefined, data: vscode.DataTransfer): Promise<void> {
+    const status = dropStatus(target);
+    const dragged: unknown = data.get(TASK_DRAG_MIME)?.value;
+    if (status === undefined || !Array.isArray(dragged)) {
+      return;
+    }
+    const ids = idsToMove(dragged, status);
+    if (ids.length > 0) {
+      await this.move(ids, status);
+    }
+  }
+}
+
 export class TaskTreeProvider implements vscode.TreeDataProvider<TreeNode>, vscode.Disposable {
   private tasks: readonly Task[] = [];
   private readonly changed = new vscode.EventEmitter<TreeNode | undefined>();
@@ -95,7 +151,8 @@ export class TaskTreeProvider implements vscode.TreeDataProvider<TreeNode>, vsco
     item.command = {
       command: "donelog.showTask",
       title: vscode.l10n.t("Show Task"),
-      arguments: [task.id],
+      // Keep the focus in the list, so Delete and F2 work on the clicked task.
+      arguments: [task.id, { keepFocus: true }],
     };
     return item;
   }
