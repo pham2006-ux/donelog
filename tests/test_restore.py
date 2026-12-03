@@ -152,7 +152,10 @@ def test_parse_restore_input_rejects_bad_input(text: str, message: str) -> None:
 
 
 def test_parse_restore_input_rejects_deeply_nested_json() -> None:
-    with pytest.raises(RestoreInputError, match="nested"):
+    # Some Pythons (such as 3.14 on Linux) can read this much nesting and then
+    # reject it for having no "changes"; others stop with "nested too deeply".
+    # Either way it must be a clear input error, never a crash.
+    with pytest.raises(RestoreInputError, match='nested too deeply|"changes"'):
         parse_restore_input("[" * 100_000 + "]" * 100_000)
 
 
