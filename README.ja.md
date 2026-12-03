@@ -217,6 +217,20 @@ uv run ruff check .   # コードの間違いを探す
 uv run ruff format .  # コードの見た目を整える
 ```
 
+## donelog を気に入ってくれたら
+
+> 今まで歩いてきた足あとは、君を裏切らない。
+> *The footprints you have left so far will never betray you.*
+
+donelog は、AI がした作業の足あとを残すツールです。
+もし役に立ったら、広めてもらえるとうれしいです。
+
+- GitHub で ⭐（スター）を付ける
+- 友だちやチームに教える
+- SNS やブログで紹介する
+
+ひとつの紹介が、次の誰かに届きます。ありがとうございます！
+
 ## 貢献
 
 バグ報告や提案を歓迎します。やり方は [CONTRIBUTING.md](CONTRIBUTING.md) を見てください（日本語で書いて大丈夫です）。変更履歴は [CHANGELOG.md](CHANGELOG.md) にあります。

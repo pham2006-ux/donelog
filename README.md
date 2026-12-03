@@ -217,6 +217,19 @@ uv run ruff check .   # lint
 uv run ruff format .  # format
 ```
 
+## Like donelog?
+
+> *The footprints you have left so far will never betray you.*
+> 今まで歩いてきた足あとは、君を裏切らない。
+
+donelog is a tool that keeps the footprints of your AI's work. If it saves you time, please help it reach more people:
+
+- Give the repository a ⭐ on GitHub
+- Tell a friend or your team about it
+- Write about it on social media or your blog
+
+Every share helps another developer find it. Thank you!
+
 ## Contributing
 
 Bug reports and ideas are welcome. See [CONTRIBUTING.md](https://github.com/pham2006-ux/donelog/blob/main/CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](https://github.com/pham2006-ux/donelog/blob/main/CHANGELOG.md).
