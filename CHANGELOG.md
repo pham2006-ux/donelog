@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - `donelog ask` can use the OpenAI API (`"ask_backend": "openai-api"`, key in `DONELOG_OPENAI_API_KEY`) and the Gemini API (`"gemini-api"`, key in `DONELOG_GEMINI_API_KEY`).
@@ -67,6 +69,7 @@ First version.
 - Two AI backends: `claude-code` (default, runs `claude -p` within the Claude Pro/Max plan) and `anthropic-api` (optional `api` extra, key in `DONELOG_ANTHROPIC_API_KEY`).
 - UTF-8 output on Windows, also when the output goes to a pipe.
 
-[Unreleased]: https://github.com/pham2006-ux/donelog/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/pham2006-ux/donelog/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/pham2006-ux/donelog/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/pham2006-ux/donelog/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/pham2006-ux/donelog/releases/tag/v0.1.0
