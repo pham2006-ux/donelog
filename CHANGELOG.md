@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `donelog ask` can use the OpenAI API (`"ask_backend": "openai-api"`, key in `DONELOG_OPENAI_API_KEY`) and the Gemini API (`"gemini-api"`, key in `DONELOG_GEMINI_API_KEY`).
+- `donelog doctor` checks the package and the key of whichever API is chosen.
+
+### Changed
+
+- The libraries for the Anthropic, OpenAI and Gemini APIs now come with donelog, so the `api` extra is no longer needed (it still installs, and adds nothing).
+
 ## [0.1.1] - 2026-12-04
 
 First release on PyPI (`uv tool install donelog`).

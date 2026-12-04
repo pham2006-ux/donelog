@@ -74,7 +74,7 @@ The [step-by-step guide](https://github.com/pham2006-ux/donelog/blob/main/docs/v
 ## Privacy and security
 
 - Tasks are stored in `.donelog/donelog.db` inside your project. Nothing is sent anywhere by the extension.
-- *Ask AI* sends your question and up to 100 related tasks to Claude through Claude Code (or the Anthropic API, if you chose it in `.donelog/config.json`).
+- *Ask AI* sends your question and up to 100 related tasks to Claude through Claude Code, or to the API you chose in `.donelog/config.json` (Anthropic, OpenAI or Gemini).
 - The extension does not run in Restricted Mode, and never runs a `donelog` program from inside the open folder.
 
 ## License

@@ -136,19 +136,29 @@ Claude Code answers with the `search_tasks` tool, so no extra AI call is made.
 | `ask_backend` | How it works | Cost |
 | --- | --- | --- |
 | `claude-code` (default) | Runs your installed Claude Code in non-interactive mode (`claude -p`) | Included in your Claude Pro/Max plan |
-| `anthropic-api` | Calls the Anthropic API | Pay per use |
+| `anthropic-api` | Calls the Anthropic API (Claude) | Pay per use |
+| `openai-api` | Calls the OpenAI API | Pay per use |
+| `gemini-api` | Calls the Gemini API (Google) | Pay per use |
 
-You can also choose per question: `donelog ask --backend anthropic-api "..."`.
-`model` is optional; `null` means Claude Code's default model, or `claude-opus-5-5` for the API.
+You can also choose per question: `donelog ask --backend openai-api "..."`.
+`model` is optional. `null` means the default model below. Set it to use another model, for example `{"ask_backend": "openai-api", "model": "gpt-6.2-astra"}`.
+
+| `ask_backend` | API key variable | Default model |
+| --- | --- | --- |
+| `claude-code` | none | Claude Code's default |
+| `anthropic-api` | `DONELOG_ANTHROPIC_API_KEY` | `claude-opus-5-5` |
+| `openai-api` | `DONELOG_OPENAI_API_KEY` | `gpt-6.2-sol` |
+| `gemini-api` | `DONELOG_GEMINI_API_KEY` | `gemini-3.8-flash` |
 
 **claude-code:** donelog removes `ANTHROPIC_API_KEY` from the environment of the Claude Code it starts, so the question is always answered within your plan, never billed to an API key.
 
-**anthropic-api:** install the optional package and set the key in an environment variable named `DONELOG_ANTHROPIC_API_KEY` (not `ANTHROPIC_API_KEY`: if that one is set, Claude Code itself switches from your plan to API billing; see [this support article](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)).
+**API backends:** the libraries for all three APIs come with donelog, so nothing else needs to be installed. Put the key in the environment variable from the table above.
 
 ```powershell
-uv tool install --reinstall ".[api]"
-$env:DONELOG_ANTHROPIC_API_KEY = "sk-ant-..."   # this terminal only
+$env:DONELOG_OPENAI_API_KEY = "sk-..."   # this terminal only
 ```
+
+donelog reads only these `DONELOG_` names, never `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. A key you set for another program is therefore never billed by donelog. It matters most for Claude: if `ANTHROPIC_API_KEY` is set, Claude Code itself switches from your plan to API billing (see [this support article](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)).
 
 donelog never creates or reads `.env` files.
 
@@ -205,13 +215,13 @@ Error codes: `not_initialized`, `not_found`, `invalid`, `config`, `ask_failed`, 
 
 - Tasks are stored in `.donelog/donelog.db` (SQLite) inside your project. There is no telemetry.
 - Everything except `donelog ask` works offline and sends nothing.
-- **`donelog ask` sends your question and up to 100 tasks (titles, summaries, file names, tags) to Claude**, through Claude Code or the Anthropic API, depending on the backend.
+- **`donelog ask` sends your question and up to 100 tasks (titles, summaries, file names, tags) to the AI you chose**: Claude (through Claude Code or the Anthropic API), OpenAI or Google Gemini. donelog asks OpenAI not to store the request (`store: false`). Each provider's own data policy applies.
 - `donelog init` adds `.donelog/` to `.gitignore`. To share tasks with your team, commit an export instead: `donelog export --format md -o DONELOG.md`.
 
 ## Development
 
 ```sh
-uv sync --all-extras  # install dependencies (including the optional anthropic package)
+uv sync --all-extras  # install dependencies
 uv run pytest         # run the tests
 uv run ruff check .   # lint
 uv run ruff format .  # format

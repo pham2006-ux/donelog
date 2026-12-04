@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 import typer
 
 from donelog import __version__
+from donelog.api_backends import PROVIDERS
 from donelog.ask import Answer, AskError
 from donelog.ask import ask as answer_question
 from donelog.backends import make_backend
@@ -531,7 +532,10 @@ def export(
     out.say(f"Exported to {output}")
 
 
-_BACKEND_NAMES = {Backend.CLAUDE_CODE: "Claude Code", Backend.ANTHROPIC_API: "the Anthropic API"}
+_BACKEND_NAMES = {
+    Backend.CLAUDE_CODE: "Claude Code",
+    **{backend: provider.name for backend, provider in PROVIDERS.items()},
+}
 
 
 def _answer_to_dict(answer: Answer) -> dict[str, object]:

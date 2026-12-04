@@ -6,11 +6,13 @@ Example:
 `ask_backend` chooses which AI answers `donelog ask`:
 - "claude-code" (default): runs the installed Claude Code (`claude -p`) within
   your Pro/Max plan. No API key, no extra cost.
-- "anthropic-api": calls the Anthropic API with the key in the
+- "anthropic-api": calls the Anthropic API (Claude) with the key in the
   DONELOG_ANTHROPIC_API_KEY environment variable (pay per use).
+- "openai-api": calls the OpenAI API with DONELOG_OPENAI_API_KEY (pay per use).
+- "gemini-api": calls the Gemini API with DONELOG_GEMINI_API_KEY (pay per use).
 
-`model` is optional. When null, Claude Code uses its own default model and the
-API backend uses DEFAULT_API_MODEL.
+`model` is optional. When null, Claude Code uses its own default model and each
+API backend uses its own default (see donelog.api_backends).
 """
 
 import json
@@ -29,6 +31,8 @@ _MODEL_NAME = re.compile(r"^[A-Za-z0-9._:\-\[\]]{1,100}$")
 class Backend(StrEnum):
     CLAUDE_CODE = "claude-code"
     ANTHROPIC_API = "anthropic-api"
+    OPENAI_API = "openai-api"
+    GEMINI_API = "gemini-api"
 
 
 class ConfigError(Exception):

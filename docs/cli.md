@@ -240,7 +240,7 @@ Evidence:
 - An answer **usually takes 10–30 seconds**.
 - Your question and up to 100 related tasks are sent to Claude.
 
-Which AI answers is set in `.donelog/config.json`: `claude-code` (default, within your Claude plan) or `anthropic-api` (pay per use, key in the `DONELOG_ANTHROPIC_API_KEY` environment variable). See the [README](../README.md#choosing-the-ai-backend).
+Which AI answers is set in `.donelog/config.json`: `claude-code` (default, within your Claude plan), or one of the pay-per-use APIs: `anthropic-api` (key in `DONELOG_ANTHROPIC_API_KEY`), `openai-api` (`DONELOG_OPENAI_API_KEY`) or `gemini-api` (`DONELOG_GEMINI_API_KEY`). See the [README](../README.md#choosing-the-ai-backend).
 
 ## 8. Export
 
@@ -281,7 +281,7 @@ donelog 0.1.0, Python 3.11.9
 | Project | donelog is set up in this folder or a parent |
 | Task database | The task log can be read |
 | AI search | `.donelog/config.json` is valid |
-| Anthropic API | Only for the `anthropic-api` backend: the package and the key (never shown) |
+| AI API | Only for an API backend: its package and its key (never shown) |
 | CLAUDE.md | The recording instructions are there |
 | Claude Code | The `claude` command exists |
 | Connection | Claude Code has donelog registered for this folder, in every spelling |
@@ -317,7 +317,7 @@ On Windows, sessions started from VS Code may miss donelog because of the drive 
 | `donelog status ID... STATUS` | Change the status of one or more tasks |
 | `donelog edit ID [--title TITLE] [-m SUMMARY] [--status STATUS] [-f FILE] [-t TAG]` | Change what a task says |
 | `donelog delete ID... [-y]` | Delete tasks (asks first; cannot be undone) |
-| `donelog ask "question" [-b claude-code\|anthropic-api]` | Ask the AI |
+| `donelog ask "question" [-b claude-code\|anthropic-api\|openai-api\|gemini-api]` | Ask the AI |
 | `donelog export [-f md\|json] [-o file]` | Export all tasks |
 | `donelog doctor` | Check the setup |
 | `donelog mcp` | Start the MCP server (Claude Code runs this; you never type it) |

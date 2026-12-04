@@ -129,6 +129,17 @@ def test_ask_backend_option_overrides_config(
     assert fake_ai["override"] is Backend.ANTHROPIC_API
 
 
+@pytest.mark.parametrize("name", ["openai-api", "gemini-api"])
+def test_ask_backend_option_accepts_openai_and_gemini(
+    initialized: Path, cli: InvokeCli, fake_ai: dict[str, Any], name: str
+) -> None:
+    cli("add", "Login")
+
+    cli("ask", "--backend", name, "login?")
+
+    assert fake_ai["override"] is Backend(name)
+
+
 def test_ask_reports_backend_errors(
     initialized: Path, cli: InvokeCli, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -119,7 +119,7 @@ def test_the_api_backend_needs_the_package(initialized: Path) -> None:
     api = check(initialized, has_module=lambda name: False)["api"]
 
     assert api.state is CheckState.WARNING
-    assert "donelog[api]" in api.fix
+    assert "uv tool install --reinstall donelog" in api.fix
 
 
 def test_the_api_backend_needs_the_key_but_never_shows_it(initialized: Path) -> None:
@@ -132,6 +132,35 @@ def test_the_api_backend_needs_the_key_but_never_shows_it(initialized: Path) -> 
     assert "DONELOG_ANTHROPIC_API_KEY" in missing.message
     assert ready.state is CheckState.OK
     assert "sk-ant-secret" not in ready.message
+
+
+@pytest.mark.parametrize(
+    ("backend", "package", "key_env"),
+    [
+        ("openai-api", "openai", "DONELOG_OPENAI_API_KEY"),
+        ("gemini-api", "google.genai", "DONELOG_GEMINI_API_KEY"),
+    ],
+)
+def test_openai_and_gemini_are_checked_with_their_own_package_and_key(
+    initialized: Path, backend: str, package: str, key_env: str
+) -> None:
+    (initialized / ".donelog" / "config.json").write_text(
+        json.dumps({"ask_backend": backend, "model": None}), encoding="utf-8"
+    )
+    asked: list[str] = []
+
+    def has_module(name: str) -> bool:
+        asked.append(name)
+        return True
+
+    missing = check(initialized, has_module=has_module)["api"]
+    ready = check(initialized, environ={key_env: "secret-value"})["api"]
+
+    assert package in asked
+    assert missing.state is CheckState.WARNING
+    assert key_env in missing.message
+    assert ready.state is CheckState.OK
+    assert "secret-value" not in ready.message
 
 
 # --- Claude Code and the connection --------------------------------------------

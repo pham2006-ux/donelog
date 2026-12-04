@@ -330,9 +330,14 @@ AI の呼び出し先は、`.donelog/config.json` で選べます。
 | 設定 | 動き方 | 費用 |
 | --- | --- | --- |
 | `claude-code`（初期値） | 入っている Claude Code を使う | Claude の Pro/Max プランの範囲内 |
-| `anthropic-api` | Anthropic API を使う | 使った分だけ払う |
+| `anthropic-api` | Anthropic API（Claude）を使う | 使った分だけ払う |
+| `openai-api` | OpenAI API を使う | 使った分だけ払う |
+| `gemini-api` | Gemini API（Google）を使う | 使った分だけ払う |
 
-`anthropic-api` を使うときは、環境変数 `DONELOG_ANTHROPIC_API_KEY` に API キーを入れます。
+API を使うときは、環境変数に API キーを入れます。
+`anthropic-api` は `DONELOG_ANTHROPIC_API_KEY` です。
+`openai-api` は `DONELOG_OPENAI_API_KEY` です。
+`gemini-api` は `DONELOG_GEMINI_API_KEY` です。
 環境変数とは、PC やターミナルが覚えておく設定値です。
 くわしくは [README](../README.ja.md#aiの呼び出し先バックエンドを選ぶ) を見てください。
 
@@ -383,7 +388,7 @@ donelog 0.1.0, Python 3.11.9
 | Project | このフォルダで donelog を始めたか | `donelog init` を実行する |
 | Task database | 記録のファイルを読めるか | 表示された手順に従う |
 | AI search | `.donelog/config.json` の書き方 | ファイルを直すか、消して `donelog init` |
-| Anthropic API | API を使う設定のときだけ。キーと追加パッケージ | 表示されたコマンドを実行する |
+| AI の API | API を使う設定のときだけ。キーとライブラリ | 表示されたコマンドを実行する |
 | CLAUDE.md | 記録の指示が書いてあるか | `donelog init` を実行して「はい」を選ぶ |
 | Claude Code | `claude` コマンドがあるか | Claude Code を入れる |
 | Connection | Claude Code に donelog が登録されているか | `donelog init --connect-claude` を実行する |
@@ -440,7 +445,7 @@ $env:NO_COLOR = "1"
 | `donelog status ID... 状態` | 状態を変える。ID は何個でも書ける |
 | `donelog edit ID [--title タイトル] [-m 要約] [--status 状態] [-f ファイル] [-t タグ]` | 中身を書き直す |
 | `donelog delete ID... [-y]` | 削除する（確認あり。元に戻せない） |
-| `donelog ask "質問" [-b claude-code\|anthropic-api]` | AI に質問する |
+| `donelog ask "質問" [-b claude-code\|anthropic-api\|openai-api\|gemini-api]` | AI に質問する |
 | `donelog export [-f md\|json] [-o ファイル]` | 全タスクを書き出す |
 | `donelog doctor` | セットアップを確認する |
 | `donelog mcp` | MCP サーバーを起動する（Claude Code が使う。手で打つことはない） |

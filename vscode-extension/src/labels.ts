@@ -95,7 +95,7 @@ function checkTitle(id: string): string {
     case "config":
       return t("AI search");
     case "api":
-      return "Anthropic API";
+      return t("AI API");
     case "claude_md":
       return "CLAUDE.md";
     case "claude":
@@ -123,9 +123,9 @@ function checkHeadline(check: DoctorCheck): string {
     case "config.error":
       return t(".donelog/config.json has a problem.");
     case "api.ok":
-      return t("The Anthropic API is ready.");
+      return t("The AI API is ready.");
     case "api.warning":
-      return t("The Anthropic API is not ready, so Ask AI cannot use it.");
+      return t("The AI API is not ready, so Ask AI cannot use it.");
     case "claude_md.ok":
       return t("CLAUDE.md tells Claude Code to record its work.");
     case "claude_md.warning":

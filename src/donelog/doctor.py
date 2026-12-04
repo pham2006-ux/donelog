@@ -17,8 +17,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from donelog.backends import API_KEY_ENV, ClaudeCodeBackend
-from donelog.config import Backend, ConfigError, config_path_for, load_config
+from donelog.api_backends import PROVIDERS
+from donelog.backends import ClaudeCodeBackend
+from donelog.config import ConfigError, config_path_for, load_config
 from donelog.connect import SERVER_NAME, Finder, Runner, claude_project_dirs, output_tail
 from donelog.process import check_batch_arguments, find_executable, is_batch_file, run_with_timeout
 from donelog.project import (
@@ -64,7 +65,7 @@ CHECK_TITLES: Mapping[str, str] = {
     "project": "Project",
     "database": "Task database",
     "config": "AI search",
-    "api": "Anthropic API",
+    "api": "AI API",
     "claude_md": "CLAUDE.md",
     "claude": "Claude Code",
     "connection": "Connection",
@@ -105,7 +106,10 @@ def check_database(root: Path) -> Check:
 
 
 def _has_module(name: str) -> bool:
-    return importlib.util.find_spec(name) is not None
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ModuleNotFoundError:  # the parent package of "google.genai" is missing
+        return False
 
 
 def check_config(root: Path, environ: Mapping[str, str], has_module: ModuleFinder) -> list[Check]:
@@ -114,31 +118,37 @@ def check_config(root: Path, environ: Mapping[str, str], has_module: ModuleFinde
     except ConfigError as error:
         fix = f"Fix the file, or delete {config_path_for(root)} and run `donelog init` again."
         return [Check("config", CheckState.ERROR, str(error), fix)]
-    if config.ask_backend is Backend.CLAUDE_CODE:
+    provider = PROVIDERS.get(config.ask_backend)
+    if provider is None:
         return [Check("config", CheckState.OK, "`donelog ask` uses Claude Code (no extra cost).")]
 
-    checks = [Check("config", CheckState.OK, "`donelog ask` uses the Anthropic API (pay per use).")]
-    if not has_module("anthropic"):
+    checks = [Check("config", CheckState.OK, f"`donelog ask` uses {provider.name} (pay per use).")]
+    if not has_module(provider.package):
         checks.append(
             Check(
                 "api",
                 CheckState.WARNING,
-                "The anthropic package is not installed, so `donelog ask` cannot call the API.",
-                'Run: uv tool install --reinstall "donelog[api]"',
+                f"The {provider.package} package is not installed, "
+                "so `donelog ask` cannot call the API.",
+                "Run: uv tool install --reinstall donelog",
             )
         )
-    elif not environ.get(API_KEY_ENV, "").strip():
+    elif not environ.get(provider.key_env, "").strip():
         checks.append(
             Check(
                 "api",
                 CheckState.WARNING,
-                f"{API_KEY_ENV} is not set, so `donelog ask` cannot call the API.",
-                f"Set the {API_KEY_ENV} environment variable to your API key.",
+                f"{provider.key_env} is not set, so `donelog ask` cannot call the API.",
+                f"Set the {provider.key_env} environment variable to your API key.",
             )
         )
     else:
         checks.append(
-            Check("api", CheckState.OK, f"The anthropic package and {API_KEY_ENV} are ready.")
+            Check(
+                "api",
+                CheckState.OK,
+                f"The {provider.package} package and {provider.key_env} are ready.",
+            )
         )
     return checks
 

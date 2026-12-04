@@ -4,10 +4,10 @@
   (`claude -p`). It removes ANTHROPIC_API_KEY (and other variables that switch
   billing) from the child process, so Claude Code always uses the user's
   Pro/Max plan instead of pay-per-use API billing.
-- AnthropicApiBackend calls the Anthropic API with the key in
-  DONELOG_ANTHROPIC_API_KEY. It needs the optional `anthropic` package.
+- The pay-per-use API backends (Anthropic, OpenAI, Gemini) live in
+  donelog.api_backends. Each reads its key from a donelog-only variable.
 
-Neither backend reads or creates .env files.
+No backend reads or creates .env files.
 """
 
 import json
@@ -18,6 +18,15 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from donelog.api_backends import (
+    ANTHROPIC,
+    API_KEY_ENVS,
+    PROVIDERS,
+    AnthropicApiBackend,
+    GeminiApiBackend,
+    OpenAiApiBackend,
+    make_api_backend,
+)
 from donelog.ask import AskBackend, AskError
 from donelog.config import Backend, Config
 from donelog.process import (
@@ -27,14 +36,25 @@ from donelog.process import (
     run_with_timeout,
 )
 
-API_KEY_ENV = "DONELOG_ANTHROPIC_API_KEY"
-DEFAULT_API_MODEL = "claude-opus-5-5"
+# Kept so older imports of these names keep working.
+API_KEY_ENV = ANTHROPIC.key_env
+DEFAULT_API_MODEL = ANTHROPIC.default_model
 DEFAULT_TIMEOUT_SECONDS = 120
+
+__all__ = [
+    "API_KEY_ENV",
+    "DEFAULT_API_MODEL",
+    "AnthropicApiBackend",
+    "ClaudeCodeBackend",
+    "GeminiApiBackend",
+    "OpenAiApiBackend",
+    "make_backend",
+]
 
 # Removed from the environment of the Claude Code that donelog starts:
 # - variables that would make Claude Code bill an API key or a cloud provider
 #   instead of the Pro/Max plan,
-# - donelog's own API key, which Claude Code does not need,
+# - donelog's own API keys, which Claude Code does not need,
 # - variables that mark "running inside another Claude Code session".
 _REMOVED_CHILD_ENV = (
     "ANTHROPIC_API_KEY",
@@ -42,7 +62,7 @@ _REMOVED_CHILD_ENV = (
     "CLAUDE_CODE_USE_BEDROCK",
     "CLAUDE_CODE_USE_VERTEX",
     "CLAUDE_CODE_USE_FOUNDRY",
-    API_KEY_ENV,
+    *API_KEY_ENVS,
     "CLAUDECODE",
     "CLAUDE_CODE_ENTRYPOINT",
 )
@@ -112,7 +132,8 @@ class ClaudeCodeBackend:
         if executable is None:
             raise AskError(
                 "Claude Code (the `claude` command) was not found. Install Claude Code, "
-                'or set "ask_backend" to "anthropic-api" in .donelog/config.json.'
+                'or set "ask_backend" to an API backend (such as "anthropic-api") '
+                "in .donelog/config.json."
             )
         try:
             command = self.build_command(executable, system, schema)
@@ -168,99 +189,9 @@ class ClaudeCodeBackend:
         return parsed
 
 
-class AnthropicApiBackend:
-    """Answer with the Anthropic API (pay per use, key from DONELOG_ANTHROPIC_API_KEY)."""
-
-    def __init__(
-        self,
-        model: str | None = None,
-        timeout: float = DEFAULT_TIMEOUT_SECONDS,
-        client_factory: Callable[[str, float], Any] | None = None,
-    ) -> None:
-        self._model = model or DEFAULT_API_MODEL
-        self._timeout = timeout
-        self._client_factory = client_factory
-
-    def _make_client(self, api_key: str) -> Any:
-        if self._client_factory is not None:
-            return self._client_factory(api_key, self._timeout)
-        try:
-            import anthropic
-        except ImportError as error:
-            raise AskError(
-                "The anthropic-api backend needs the optional `anthropic` package. "
-                'Reinstall donelog with it, for example: uv tool install --reinstall ".[api]"'
-            ) from error
-        # Pass the key explicitly so the SDK never falls back to ANTHROPIC_API_KEY.
-        return anthropic.Anthropic(api_key=api_key, timeout=self._timeout, max_retries=2)
-
-    def complete(self, system: str, prompt: str, schema: Mapping[str, Any]) -> Mapping[str, Any]:
-        api_key = os.environ.get(API_KEY_ENV, "").strip()
-        if not api_key:
-            raise AskError(
-                f"Set the {API_KEY_ENV} environment variable to use the anthropic-api backend."
-            )
-        client = self._make_client(api_key)
-        try:
-            response = client.beta.messages.create(
-                model=self._model,
-                max_tokens=16000,
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                system=system,
-                messages=[{"role": "user", "content": prompt}],
-                output_config={
-                    "effort": "medium",
-                    "format": {"type": "json_schema", "schema": dict(schema)},
-                },
-            )
-        except Exception as error:
-            raise AskError(_describe_api_error(error)) from error
-
-        if getattr(response, "stop_reason", None) == "refusal":
-            raise AskError("Claude declined to answer this question.")
-        text = next(
-            (block.text for block in response.content if getattr(block, "type", "") == "text"),
-            None,
-        )
-        if text is None:
-            raise AskError("The Anthropic API returned no text.")
-        try:
-            parsed = json.loads(text)
-        except ValueError as error:
-            raise AskError("The Anthropic API did not return the answer as JSON.") from error
-        if not isinstance(parsed, dict):
-            raise AskError("The Anthropic API did not return the answer as a JSON object.")
-        return parsed
-
-
-def _describe_api_error(error: Exception) -> str:
-    """Explain an Anthropic SDK error in plain words (without the API key)."""
-    try:
-        import anthropic
-    except ImportError:  # only reachable with a custom client_factory in tests
-        return f"The Anthropic API request failed: {type(error).__name__}"
-
-    if isinstance(error, anthropic.AuthenticationError):
-        return f"The API key in {API_KEY_ENV} was rejected. Check that it is correct."
-    if isinstance(error, anthropic.PermissionDeniedError):
-        return "This API key is not allowed to use this model."
-    if isinstance(error, anthropic.NotFoundError):
-        return 'The model was not found. Check "model" in .donelog/config.json.'
-    if isinstance(error, anthropic.RateLimitError):
-        return "The Anthropic API is rate limiting requests. Please try again later."
-    if isinstance(error, anthropic.APIStatusError):
-        return f"The Anthropic API returned an error (HTTP {error.status_code})."
-    if isinstance(error, anthropic.APITimeoutError):
-        return "The Anthropic API did not answer in time. Please try again."
-    if isinstance(error, anthropic.APIConnectionError):
-        return "Could not reach the Anthropic API. Check your internet connection."
-    return f"The Anthropic API request failed: {type(error).__name__}"
-
-
 def make_backend(config: Config, override: Backend | None = None) -> AskBackend:
     """Create the backend chosen by `override` or by the project's config."""
     choice = override or config.ask_backend
-    if choice is Backend.ANTHROPIC_API:
-        return AnthropicApiBackend(model=config.model)
+    if choice in PROVIDERS:
+        return make_api_backend(choice, config.model)
     return ClaudeCodeBackend(model=config.model)

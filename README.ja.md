@@ -136,19 +136,37 @@ Claude Code が `search_tasks` の道具を使って答えるので、追加でA
 | `ask_backend` | 動き方 | 費用 |
 | --- | --- | --- |
 | `claude-code`（初期値） | インストール済みの Claude Code を非対話モード（`claude -p`）で呼び出す | Claude の Pro/Max プランの範囲内 |
-| `anthropic-api` | Anthropic API を呼び出す | 使った分だけの従量課金 |
+| `anthropic-api` | Anthropic API（Claude）を呼び出す | 使った分だけの従量課金 |
+| `openai-api` | OpenAI API を呼び出す | 使った分だけの従量課金 |
+| `gemini-api` | Gemini API（Google）を呼び出す | 使った分だけの従量課金 |
 
-質問ごとに選ぶこともできます：`donelog ask --backend anthropic-api "..."`
-`model` は省略できます。`null` のときは、Claude Code の初期のモデル、API では `claude-opus-5-5` を使います。
+質問ごとに選ぶこともできます：`donelog ask --backend openai-api "..."`
+`model` は省略できます。`null` のときは、下の表の初期モデルを使います。
+別のモデルを使うときは、名前を書きます。
+例：`{"ask_backend": "openai-api", "model": "gpt-6.2-astra"}`
+
+| `ask_backend` | APIキーを入れる環境変数 | 初期モデル |
+| --- | --- | --- |
+| `claude-code` | なし | Claude Code の初期モデル |
+| `anthropic-api` | `DONELOG_ANTHROPIC_API_KEY` | `claude-opus-5-5` |
+| `openai-api` | `DONELOG_OPENAI_API_KEY` | `gpt-6.2-sol` |
+| `gemini-api` | `DONELOG_GEMINI_API_KEY` | `gemini-3.8-flash` |
 
 **claude-code：** donelog は、呼び出す Claude Code の環境変数から `ANTHROPIC_API_KEY` を外します。そのため質問は必ずプランの範囲で答えられ、APIキーに課金されることはありません。
 
-**anthropic-api：** 追加のパッケージを入れ、`DONELOG_ANTHROPIC_API_KEY` という名前の環境変数にAPIキーを入れてください。`ANTHROPIC_API_KEY` ではない理由は、それが設定されていると Claude Code 自体がプランではなくAPIの従量課金で動いてしまうためです（[サポート記事](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)）。
+**APIを使うとき：** 3つのAPIのライブラリは donelog に入っています。
+追加で入れるものはありません。
+上の表の環境変数に、APIキーを入れてください。
 
 ```powershell
-uv tool install --reinstall ".[api]"
-$env:DONELOG_ANTHROPIC_API_KEY = "sk-ant-..."   # このターミナルの中だけ有効
+$env:DONELOG_OPENAI_API_KEY = "sk-..."   # このターミナルの中だけ有効
 ```
+
+donelog が読むのは `DONELOG_` で始まる名前だけです。
+`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`GEMINI_API_KEY` は読みません。
+そのため、別のツール用のキーで課金されることはありません。
+特に Claude では大事です。
+`ANTHROPIC_API_KEY` があると、Claude Code 自体が従量課金で動くためです（[サポート記事](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan)）。
 
 donelog は `.env` ファイルを作ることも、読むこともありません。
 
@@ -205,13 +223,15 @@ donelog は `.env` ファイルを作ることも、読むこともありませ�
 
 - タスクは、プロジェクトの中の `.donelog/donelog.db`（SQLite）に保存します。利用状況の送信（テレメトリ）はしません。
 - `donelog ask` 以外の機能は、インターネットなしで動き、何も送信しません。
-- **`donelog ask` は、質問と最大100件のタスク（タイトル・要約・ファイル名・タグ）を Claude に送ります。** 送り先は、バックエンドの設定により Claude Code または Anthropic API です。
+- **`donelog ask` は、質問と最大100件のタスク（タイトル・要約・ファイル名・タグ）を Claude に送ります。** 送り先は、選んだAIです（Claude Code・Anthropic API・OpenAI・Google Gemini）。
+OpenAI には、質問を保存しないよう指定しています（`store: false`）。
+各社のデータの扱いは、各社の規約に従います。
 - `donelog init` は `.donelog/` を `.gitignore` に追加します。チームと共有したいときは、書き出したファイルをコミットしてください：`donelog export --format md -o DONELOG.md`
 
 ## 開発
 
 ```powershell
-uv sync --all-extras  # 必要なライブラリを入れる（追加の anthropic パッケージも含む）
+uv sync --all-extras  # 必要なライブラリを入れる
 uv run pytest         # テストを実行する
 uv run ruff check .   # コードの間違いを探す
 uv run ruff format .  # コードの見た目を整える
