@@ -91,7 +91,8 @@ def _capital(text: str) -> str:
 def _missing_package(provider: ApiProvider) -> AskError:
     return AskError(
         f"{_capital(provider.name)} needs the `{provider.package}` package, which comes "
-        "with donelog. Reinstall donelog: uv tool install --reinstall donelog"
+        "with donelog. Reinstall donelog: uv tool install --reinstall donelog "
+        "(or, if you installed it with pip: pip install --force-reinstall donelog)"
     )
 
 

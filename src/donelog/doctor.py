@@ -130,7 +130,8 @@ def check_config(root: Path, environ: Mapping[str, str], has_module: ModuleFinde
                 CheckState.WARNING,
                 f"The {provider.package} package is not installed, "
                 "so `donelog ask` cannot call the API.",
-                "Run: uv tool install --reinstall donelog",
+                "Run: uv tool install --reinstall donelog "
+                "(with pip: pip install --force-reinstall donelog)",
             )
         )
     elif not environ.get(provider.key_env, "").strip():

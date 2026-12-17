@@ -64,14 +64,18 @@ The extension runs the CLI in the background, so install the CLI first even if y
 
 ## 3. Install
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), a tool that installs Python programs. It also gets Python 3.11 or later for you.
+We recommend [uv](https://docs.astral.sh/uv/getting-started/installation/), a tool that installs Python programs. It also gets Python 3.11 or later for you, and keeps donelog apart from your other Python packages.
 
-donelog is not on PyPI yet, so install it from the repository. Run one line at a time:
+donelog is on [PyPI](https://pypi.org/project/donelog/) (the place where Python programs are published). Run:
 
 ```powershell
-git clone https://github.com/pham2006-ux/donelog.git
-cd donelog
-uv tool install .
+uv tool install donelog
+```
+
+No uv? If you already have Python 3.11 or later, pip works too:
+
+```powershell
+pip install donelog
 ```
 
 Open a **new** terminal and check:
@@ -81,10 +85,10 @@ donelog --version
 ```
 
 ```text
-donelog 0.1.0
+donelog 0.2.0
 ```
 
-> **`donelog` is not found?** Run `uv tool update-shell`, then open the terminal again.
+> **`donelog` is not found?** With uv, run `uv tool update-shell`, then open the terminal again. With pip, add Python's `Scripts` folder to PATH, or type `python -m donelog` instead of `donelog`.
 
 ## 4. Start in a project
 
@@ -259,7 +263,7 @@ donelog doctor
 ```
 
 ```text
-donelog 0.1.0, Python 3.11.9
+donelog 0.2.0, Python 3.11.9
 
 ✓ Project        Using C:\work\app\.donelog
 ✓ Task database  21 tasks recorded. 3 done tasks not checked by an AI yet.
@@ -288,7 +292,7 @@ donelog 0.1.0, Python 3.11.9
 
 ## 10. Troubleshooting
 
-**`donelog` is not found.** Run `uv tool update-shell` and open a new terminal. `uv tool list` should list donelog.
+**`donelog` is not found.** With uv, run `uv tool update-shell` and open a new terminal. `uv tool list` should list donelog. With pip, add Python's `Scripts` folder to PATH, or use `python -m donelog`.
 
 **`donelog is not set up in ...`.** Go to the project folder (`cd path\to\project`) and run `donelog init`.
 

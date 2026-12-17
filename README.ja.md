@@ -4,8 +4,6 @@
 
 <!-- 動作の様子のGIFをここに置く: ![demo](docs/demo.gif) -->
 
-> **状態：** 開発中です。v0.1.0 はまだ公開していません。
-
 - donelog は、AIコーディングエージェント（Claude Code）がした作業を、MCP を通して自動で「タスク」として記録します。
 - 記録したタスクは、あとからキーワードや状態で探せます。「認証」のような2文字の日本語でも見つかります。
 - 「ログイン機能って終わった？」のように普通の言葉で質問すると、実在するタスクのIDを根拠にして答えます。
@@ -19,12 +17,18 @@
 
 ## インストール
 
-[uv](https://docs.astral.sh/uv/) と Python 3.11 以上が必要です。まだ PyPI には公開していないので、リポジトリからインストールします。
+Python 3.11 以上が必要です。donelog は [PyPI](https://pypi.org/project/donelog/) に公開しています。
+
+おすすめは [uv](https://docs.astral.sh/uv/getting-started/installation/) で入れる方法です。donelog 専用の環境に入るので、PC のほかの Python のパッケージとぶつかりません。
 
 ```powershell
-git clone https://github.com/pham2006-ux/donelog.git
-cd donelog
-uv tool install .
+uv tool install donelog
+```
+
+uv がなければ、pip でも入れられます。
+
+```powershell
+pip install donelog
 ```
 
 新しいターミナルを開いて、動くか確かめます。
@@ -33,7 +37,12 @@ uv tool install .
 donelog --version
 ```
 
-`donelog` が見つからないと出たら、`uv tool update-shell` を実行してから、ターミナルを開き直してください。
+`donelog` が見つからないと出たとき：
+
+- **uv で入れた場合：** `uv tool update-shell` を実行してから、ターミナルを開き直してください。
+- **pip で入れた場合：** pip がコマンドを置くフォルダ（Windows では Python の `Scripts` フォルダ）が PATH に入っていません。PATH に足すか、`donelog` の代わりに `python -m donelog` と打ってください。
+
+あとで新しい版にするときは、`uv tool upgrade donelog` か `pip install --upgrade donelog` です。
 
 ## はじめかた
 
@@ -90,14 +99,13 @@ claude mcp list
 ## VS Code 拡張機能
 
 [vscode-extension/](vscode-extension/) フォルダに、VS Code の拡張機能があります。サイドバーにタスクを表示し、Claude Code の作業中も自動で更新されます。検索・AIへの質問・追加・完了・書き出しもできます。上の `donelog` コマンドを使って動くので、先にそちらをインストールしてください。
-まだ Marketplace には公開していません。試すときは、リポジトリから作ってインストールします（Node.js 20 以上が必要です）。
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=pham2006-ux.donelog) から入れるか、VS Code の拡張機能の画面で「donelog」と検索してください。ターミナルからも入れられます。
 
 ```powershell
-cd vscode-extension
-npm ci
-npx vsce package --no-dependencies
-code --install-extension donelog-0.1.0.vsix
+code --install-extension pham2006-ux.donelog
 ```
+
+リポジトリから作って入れる方法（Cursor など）は、下の「開発」にあります。
 
 手順は [VS Code 拡張機能ガイド](docs/vscode.ja.md) に、要点は [vscode-extension/README.md](vscode-extension/README.md) にまとめています。
 
@@ -236,6 +244,19 @@ uv run pytest         # テストを実行する
 uv run ruff check .   # コードの間違いを探す
 uv run ruff format .  # コードの見た目を整える
 ```
+
+PyPI ではなく、クローンしたリポジトリから CLI を入れるときは、リポジトリのフォルダで `uv tool install .` を実行します。
+
+VS Code 拡張機能をリポジトリから作って入れるとき（Node.js 20 以上が必要です）：
+
+```powershell
+cd vscode-extension
+npm ci
+npx vsce package --no-dependencies
+code --install-extension donelog-0.1.0.vsix   # 数字は vscode-extension/package.json の version
+```
+
+Cursor に入れるときは、`code --install-extension` を `cursor --install-extension` に変えます。
 
 ## donelog を気に入ってくれたら
 
