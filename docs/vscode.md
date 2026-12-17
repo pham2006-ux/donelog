@@ -59,18 +59,18 @@ The extension runs the `donelog` command in the background, so install the CLI f
 
 ## 3. Install
 
-The extension is not on the Marketplace yet. Build it from the repository (Node.js 20 or later):
+Install the extension from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=pham2006-ux.donelog), or open the Extensions view in VS Code (`Ctrl+Shift+X`), search for "donelog" and click **Install**. From a terminal:
+
+```powershell
+code --install-extension pham2006-ux.donelog
+```
+
+For Cursor, build it from the repository (Node.js 20 or later):
 
 ```powershell
 cd vscode-extension
 npm ci
 npx vsce package --no-dependencies
-code --install-extension donelog-0.1.0.vsix
-```
-
-For Cursor, replace the last line with:
-
-```powershell
 cursor --install-extension donelog-0.1.0.vsix
 ```
 

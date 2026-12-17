@@ -73,19 +73,24 @@ GUI 版は、裏で CLI 版を動かしています。
 
 ### 必要なもの
 
-- **uv**：Python のプログラムを入れる道具です。[入れ方](https://docs.astral.sh/uv/getting-started/installation/)
+- **uv**（おすすめ）：Python のプログラムを入れる道具です。[入れ方](https://docs.astral.sh/uv/getting-started/installation/)
 - **Python 3.11 以上**：uv が自動で用意します。
 
 ### 手順
 
-まだ PyPI（Python のプログラムの公開場所）には出していません。
-リポジトリから入れます。ターミナルで、1行ずつ実行してください。
+donelog は [PyPI](https://pypi.org/project/donelog/)（Python のプログラムの公開場所）に出しています。ターミナルで次を実行してください。
 
 ```powershell
-git clone https://github.com/pham2006-ux/donelog.git
-cd donelog
-uv tool install .
+uv tool install donelog
 ```
+
+uv を使わない場合は、Python 3.11 以上が入っていれば pip でも入れられます。
+
+```powershell
+pip install donelog
+```
+
+uv で入れると donelog 専用の環境に入るので、PC のほかの Python のパッケージとぶつかりません。
 
 ### 確認
 
@@ -98,12 +103,13 @@ donelog --version
 次のように出れば成功です。
 
 ```text
-donelog 0.1.0
+donelog 0.2.0
 ```
 
 > **`donelog` が見つからないと出たとき**
-> `uv tool update-shell` を実行して、ターミナルを開き直してください。
+> uv で入れた場合は、`uv tool update-shell` を実行して、ターミナルを開き直してください。
 > uv が入れたプログラムの場所が、PC に登録されます。
+> pip で入れた場合は、Python の `Scripts` フォルダを PATH に足すか、`donelog` の代わりに `python -m donelog` と打ってください。
 
 ## 4. プロジェクトで始める
 
@@ -365,7 +371,7 @@ donelog doctor
 ```
 
 ```text
-donelog 0.1.0, Python 3.11.9
+donelog 0.2.0, Python 3.11.9
 
 ✓ Project        Using C:\work\app\.donelog
 ✓ Task database  21 tasks recorded. 3 done tasks not checked by an AI yet.
@@ -397,8 +403,9 @@ donelog 0.1.0, Python 3.11.9
 
 ### `donelog` が見つからない
 
-`uv tool update-shell` を実行して、ターミナルを開き直します。
+uv で入れた場合は、`uv tool update-shell` を実行して、ターミナルを開き直します。
 それでも出ないときは、`uv tool list` に `donelog` があるか確かめてください。
+pip で入れた場合は、Python の `Scripts` フォルダを PATH に足すか、`python -m donelog` を使ってください。
 
 ### `donelog is not set up in ...` と出る
 

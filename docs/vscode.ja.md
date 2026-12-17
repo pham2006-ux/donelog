@@ -64,19 +64,19 @@ CLI は、ターミナルに文字でコマンドを打つ使い方のことで�
 
 ## 3. インストール
 
-まだ Marketplace（拡張機能のお店）には出していません。
-リポジトリから作って入れます。Node.js 20 以上が必要です。
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=pham2006-ux.donelog)（拡張機能のお店）から入れます。
+VS Code の拡張機能の画面（`Ctrl+Shift+X`）で「donelog」と検索して、**インストール**を押してください。ターミナルからも入れられます。
+
+```powershell
+code --install-extension pham2006-ux.donelog
+```
+
+Cursor に入れるときは、リポジトリから作って入れます。Node.js 20 以上が必要です。
 
 ```powershell
 cd vscode-extension
 npm ci
 npx vsce package --no-dependencies
-code --install-extension donelog-0.1.0.vsix
-```
-
-Cursor に入れるときは、最後の行を次に変えます。
-
-```powershell
 cursor --install-extension donelog-0.1.0.vsix
 ```
 

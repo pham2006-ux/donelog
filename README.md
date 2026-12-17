@@ -4,8 +4,6 @@
 
 <!-- Demo GIF goes here: ![demo](docs/demo.gif) -->
 
-> **Status:** under development. v0.1.0 is not released yet.
-
 - donelog records each piece of work your AI coding agent (Claude Code) does as a **task**, automatically, through MCP.
 - You can list and search those tasks later by keyword or status. Short Japanese words such as 「認証」 work too.
 - You can ask in plain words, like "Is the login feature done?", and get an answer backed by real task IDs.
@@ -19,12 +17,18 @@
 
 ## Installation
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. donelog is not on PyPI yet, so install it from the repository:
+You need Python 3.11 or later. donelog is on [PyPI](https://pypi.org/project/donelog/).
+
+The recommended way is [uv](https://docs.astral.sh/uv/getting-started/installation/). It puts donelog in its own environment, so donelog never clashes with your other Python packages:
 
 ```sh
-git clone https://github.com/pham2006-ux/donelog.git
-cd donelog
-uv tool install .
+uv tool install donelog
+```
+
+No uv? pip works too:
+
+```sh
+pip install donelog
 ```
 
 Check that it works (open a new terminal first):
@@ -33,7 +37,12 @@ Check that it works (open a new terminal first):
 donelog --version
 ```
 
-If the command is not found, run `uv tool update-shell` and open a new terminal.
+If the command is not found:
+
+- **uv:** run `uv tool update-shell` and open a new terminal.
+- **pip:** the folder where pip puts commands (on Windows, the `Scripts` folder of your Python) is not on PATH. Add it to PATH, or run `python -m donelog` instead of `donelog`.
+
+To update later: `uv tool upgrade donelog`, or `pip install --upgrade donelog`.
 
 ## Quick start
 
@@ -90,14 +99,13 @@ If something is missing, `donelog doctor` checks the whole setup and tells you h
 ## VS Code extension
 
 The [vscode-extension/](https://github.com/pham2006-ux/donelog/tree/main/vscode-extension/) folder has a VS Code extension that shows the tasks in the sidebar, updates live while Claude Code works, and lets you search, ask, add, complete and export tasks. It uses the `donelog` command above, so install that first.
-It is not on the Marketplace yet. To try it, build and install it from the repository (you need Node.js 20 or later):
+Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=pham2006-ux.donelog), or search for "donelog" in the Extensions view of VS Code. From a terminal:
 
 ```sh
-cd vscode-extension
-npm ci
-npx vsce package --no-dependencies
-code --install-extension donelog-0.1.0.vsix
+code --install-extension pham2006-ux.donelog
 ```
+
+To build it from the repository instead (for example for Cursor), see [Development](#development).
 
 See the [VS Code extension guide](https://github.com/pham2006-ux/donelog/blob/main/docs/vscode.md) for a step-by-step walkthrough, and [vscode-extension/README.md](https://github.com/pham2006-ux/donelog/blob/main/vscode-extension/README.md) for a summary.
 
@@ -226,6 +234,19 @@ uv run pytest         # run the tests
 uv run ruff check .   # lint
 uv run ruff format .  # format
 ```
+
+To install the CLI from your clone instead of PyPI, run `uv tool install .` in the repository folder.
+
+To build and install the VS Code extension from the repository (you need Node.js 20 or later):
+
+```sh
+cd vscode-extension
+npm ci
+npx vsce package --no-dependencies
+code --install-extension donelog-0.1.0.vsix   # the version in vscode-extension/package.json
+```
+
+For Cursor, use `cursor --install-extension` instead of `code --install-extension`.
 
 ## Like donelog?
 

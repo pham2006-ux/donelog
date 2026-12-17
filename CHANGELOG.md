@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The README and the guides now install donelog from PyPI (`uv tool install donelog`, or `pip install donelog`) and the VS Code extension from the Marketplace. They no longer say that donelog is unreleased.
+- The hint to reinstall donelog (in `donelog doctor` and `donelog ask`) also shows the pip command.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
